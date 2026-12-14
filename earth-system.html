@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-<title>STARSHIP EARTH SYSTEM V3.3 PHASE 7.3 // EARTH VIEWPORT RECOVERY</title>
+<title>STARSHIP EARTH SYSTEM V3.3 PHASE 7.4 // EARTH TEXTURE SEAM FIX</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
 <style>
 :root{
@@ -260,7 +260,7 @@ body.focus-open .bridge{filter:brightness(.42) saturate(.72)}
 <div class="space-bg"></div>
 <main class="bridge">
   <header class="topbar">
-    <span>[SYS.SECURE // STARSHIP ORBITAL HUD // V3.3-P7.3-RECOVERY]</span>
+    <span>[SYS.SECURE // STARSHIP ORBITAL HUD // V3.3-P7.4-SEAM-FIX]</span>
     <span class="live">PLANETARY INTELLIGENCE NETWORK: ONLINE</span>
     <span id="utcClock">UTC --:--:--</span>
   </header>
@@ -591,7 +591,18 @@ const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true}); renderer.se
 const controls=new THREE.OrbitControls(camera,renderer.domElement); controls.enableDamping=true; controls.enablePan=false; controls.minDistance=13; controls.maxDistance=30;
 scene.add(new THREE.AmbientLight(0xffffff,1.15)); const dl=new THREE.DirectionalLight(0x9fefff,1);dl.position.set(8,5,12);scene.add(dl);
 const R=5;
-const earth=new THREE.Mesh(new THREE.SphereGeometry(R,64,64),new THREE.MeshStandardMaterial({map:new THREE.TextureLoader().load('https://upload.wikimedia.org/wikipedia/commons/8/83/Equirectangular_projection_SW.jpg'),roughness:.55})); earth.rotation.y=-Math.PI/2.2;scene.add(earth);
+// Exclude the source JPG's outer columns from the sphere's UV range and repeat
+// horizontally so any light border cannot become a
+// bright pole-to-pole stripe when the 0/360-degree join faces the camera.
+const earthMap=new THREE.TextureLoader().load('https://upload.wikimedia.org/wikipedia/commons/8/83/Equirectangular_projection_SW.jpg',tex=>{
+  const width=tex.image?.naturalWidth||tex.image?.width||2058;
+  const trim=Math.min(24,Math.floor(width*.012));
+  tex.wrapS=THREE.RepeatWrapping;
+  tex.offset.x=trim/width;
+  tex.repeat.x=1-2*trim/width;
+  tex.needsUpdate=true;
+});
+const earth=new THREE.Mesh(new THREE.SphereGeometry(R,64,64),new THREE.MeshStandardMaterial({map:earthMap,roughness:.55})); earth.rotation.y=-Math.PI/2.2;scene.add(earth);
 scene.add(new THREE.Mesh(new THREE.SphereGeometry(R*1.035,64,64),new THREE.MeshBasicMaterial({color:0x00dfff,transparent:true,opacity:.05,side:THREE.BackSide})));
 function orbitRing(rad,rx,ry){const m=new THREE.Mesh(new THREE.TorusGeometry(rad,.012,8,128),new THREE.MeshBasicMaterial({color:0x35f2ff,transparent:true,opacity:.18}));m.rotation.x=rx;m.rotation.y=ry;scene.add(m);return m}
 const orbit1=orbitRing(6.1,Math.PI/2.2,.2),orbit2=orbitRing(6.5,Math.PI/2.8,1.1);
@@ -1799,7 +1810,7 @@ selectTarget(1);
     const tex=earth.material?.map;
     const img=tex?.image;
     const report={
-      version:'V3.3-P7.3-RECOVERY',
+      version:'V3.3-P7.4-SEAM-FIX',
       mode:currentMode,
       focusOpen,
       webglContextLost:lost,
