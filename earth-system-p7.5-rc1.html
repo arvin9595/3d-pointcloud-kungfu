@@ -1,0 +1,1952 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+<title>STARSHIP EARTH SYSTEM V3.3-P7.5-RC1 // DATA SYNC & CACHE</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+<style>
+:root{
+  --cyan:#35f2ff; --cyan2:#00a9ff; --blue:#2677ff; --violet:#8b5cff;
+  --pink:#ff3d9a; --amber:#ffe56b; --red:#ff3b67; --green:#50ffb1;
+  --bg:#01050a; --panel:rgba(2,11,20,.82); --line:rgba(53,242,255,.24);
+  --text:#d8fbff; --muted:#71909b;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%}
+body{overflow:hidden;background:#000;color:var(--text);font-family:"SFMono-Regular",Consolas,"Liberation Mono","Courier New",monospace}
+button{font:inherit}
+.space-bg{position:fixed;inset:0;background:
+ radial-gradient(circle at 20% 25%,rgba(45,132,255,.12),transparent 28%),
+ radial-gradient(circle at 78% 38%,rgba(132,77,255,.08),transparent 30%),
+ radial-gradient(ellipse at 50% 50%,#06131f 0%,#02070d 52%,#000 100%);z-index:0}
+.space-bg:after{content:"";position:absolute;inset:0;opacity:.28;background-image:
+ radial-gradient(#fff 0.7px,transparent .8px),radial-gradient(#55dfff .6px,transparent .7px);background-size:97px 97px,151px 151px;background-position:0 0,37px 61px}
+.bridge{position:relative;z-index:2;width:98vw;height:96vh;margin:2vh auto;padding:10px 12px 0;display:grid;grid-template-columns:clamp(220px,16vw,290px) minmax(0,1fr) clamp(265px,20vw,355px);grid-template-rows:36px minmax(0,1fr) clamp(230px,30vh,320px);gap:9px;background:linear-gradient(180deg,rgba(1,7,13,.96),rgba(0,5,11,.86));border:1px solid rgba(53,242,255,.25);box-shadow:0 0 70px rgba(0,180,255,.10),inset 0 0 90px rgba(53,242,255,.03);clip-path:polygon(0 0,calc(100% - 22px) 0,100% 22px,100% 100%,22px 100%,0 calc(100% - 22px));overflow:hidden}
+.topbar{grid-column:1/4;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding:0 4px 5px;color:var(--amber);font-size:.64rem;letter-spacing:2px}.topbar .live{color:var(--cyan)}
+.panel{min-height:0;background:linear-gradient(145deg,rgba(7,27,42,.65),rgba(1,7,13,.84));border:1px solid rgba(53,242,255,.16);overflow:hidden}.panel-head{height:32px;padding:7px 9px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);background:linear-gradient(90deg,rgba(53,242,255,.11),transparent);font-size:.62rem;letter-spacing:1px;color:var(--cyan)}
+.left-panel{grid-column:1;grid-row:2;display:flex;flex-direction:column}.target-list{padding:7px;overflow:auto;display:flex;flex-direction:column;gap:6px}.target-list::-webkit-scrollbar,.intel-body::-webkit-scrollbar,.analysis-log::-webkit-scrollbar{width:3px}.target-list::-webkit-scrollbar-thumb,.intel-body::-webkit-scrollbar-thumb,.analysis-log::-webkit-scrollbar-thumb{background:var(--cyan)}
+.accordion-head{position:relative;padding:8px 10px;color:var(--amber);font-size:.60rem;font-weight:700;cursor:pointer;border:1px solid rgba(53,242,255,.17);background:rgba(53,242,255,.025);overflow:hidden}.accordion-head:after{content:"▸";position:absolute;right:9px;color:var(--cyan);transition:.25s}.accordion-head.active:after{transform:rotate(90deg);color:var(--pink)}.accordion-content{max-height:0;overflow:hidden;display:flex;flex-direction:column;gap:4px;transition:max-height .3s ease}.accordion-content.show{max-height:520px;padding-top:4px}
+/* AI-style animated border */
+.target-btn{position:relative;width:100%;padding:9px 10px;border:0;color:rgba(138,218,229,.72);background:linear-gradient(#020b12,#020b12) padding-box,conic-gradient(from var(--a,0deg),rgba(53,242,255,.08),rgba(38,119,255,.13),rgba(139,92,255,.10),rgba(255,61,154,.08),rgba(53,242,255,.08)) border-box;border:1px solid transparent;display:flex;justify-content:space-between;align-items:center;cursor:pointer;text-align:left;font-size:.63rem;transition:.22s;isolation:isolate;box-shadow:inset 0 0 18px rgba(53,242,255,.018)}
+.target-btn:before{content:"";position:absolute;inset:-3px;z-index:-1;background:conic-gradient(from var(--a,0deg),transparent 0 28%,rgba(53,242,255,.28),rgba(38,119,255,.24),rgba(139,92,255,.20),rgba(255,61,154,.15),transparent 70%);filter:blur(9px);opacity:.05;transition:.22s}.target-btn:hover:before{opacity:.42}.target-btn.active:before{opacity:.88}.target-btn:hover{transform:translateX(3px);color:#fff;animation:aiFlow 5s linear infinite}.target-btn.active{color:#fff;background:linear-gradient(rgba(3,13,22,.97),rgba(3,13,22,.97)) padding-box,conic-gradient(from var(--a,0deg),var(--cyan),var(--blue),var(--violet),var(--pink),var(--cyan)) border-box;animation:aiFlow 4.2s linear infinite,edgePulse 2.8s ease-in-out infinite;box-shadow:inset 0 0 22px rgba(53,242,255,.055)}.target-btn small{font-size:.47rem;color:#526d79;margin-left:8px}.target-btn:hover small,.target-btn.active small{color:#c7dcff}@property --a{syntax:'<angle>';inherits:false;initial-value:0deg}@keyframes aiFlow{to{--a:360deg}}@keyframes edgePulse{0%,100%{box-shadow:0 0 7px rgba(53,242,255,.08),inset 0 0 18px rgba(53,242,255,.03)}50%{box-shadow:0 0 18px rgba(139,92,255,.28),inset 0 0 24px rgba(53,242,255,.07)}}
+.center{grid-column:2;grid-row:2;position:relative;min-width:0;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;background:radial-gradient(ellipse at center,rgba(0,150,220,.08),transparent 68%)}
+.analysis-viewport{position:relative;width:min(100%,1120px);aspect-ratio:16/9;max-height:100%;border:1px solid rgba(53,242,255,.18);background:linear-gradient(180deg,rgba(3,15,25,.58),rgba(0,5,10,.28));box-shadow:inset 0 0 70px rgba(53,242,255,.025);overflow:hidden}
+.analysis-viewport:before{content:"";position:absolute;inset:14px;pointer-events:none;background:linear-gradient(var(--cyan),var(--cyan)) left top/72px 1px no-repeat,linear-gradient(var(--cyan),var(--cyan)) left top/1px 72px no-repeat,linear-gradient(var(--cyan),var(--cyan)) right top/72px 1px no-repeat,linear-gradient(var(--cyan),var(--cyan)) right top/1px 72px no-repeat,linear-gradient(var(--cyan),var(--cyan)) left bottom/72px 1px no-repeat,linear-gradient(var(--cyan),var(--cyan)) left bottom/1px 72px no-repeat,linear-gradient(var(--cyan),var(--cyan)) right bottom/72px 1px no-repeat,linear-gradient(var(--cyan),var(--cyan)) right bottom/1px 72px no-repeat;opacity:.24;z-index:2}
+.analysis-viewport:after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(180deg,transparent 0 5px,rgba(53,242,255,.012) 6px);mix-blend-mode:screen;z-index:1}
+.viewport-title{position:absolute;top:14px;left:18px;z-index:8;font-size:.55rem;letter-spacing:2px;color:rgba(53,242,255,.70)}.mode-chip{position:absolute;top:12px;right:16px;z-index:8;padding:4px 8px;border:1px solid rgba(53,242,255,.25);color:var(--green);font-size:.50rem;background:rgba(0,0,0,.55)}
+.earth-stage{position:absolute;inset:0;z-index:3;display:grid;grid-template-columns:minmax(150px,.72fr) minmax(250px,1.35fr) minmax(150px,.72fr);align-items:center;gap:12px;padding:52px 5% 30px}.holo-beam{position:absolute;left:27%;right:27%;top:7%;bottom:4%;background:linear-gradient(90deg,transparent,rgba(53,242,255,.025),rgba(53,242,255,.085),rgba(53,242,255,.025),transparent);clip-path:polygon(43% 0,57% 0,100% 100%,0 100%);filter:blur(3px);opacity:.7;pointer-events:none}
+.telemetry{position:relative;z-index:5;display:grid;gap:9px;align-content:center}.telemetry.right{text-align:right}.telemetry-card{padding:8px 9px;border-left:1px solid rgba(53,242,255,.28);background:linear-gradient(90deg,rgba(53,242,255,.045),transparent);font-size:.50rem;color:#71909b;letter-spacing:.7px}.telemetry.right .telemetry-card{border-left:0;border-right:1px solid rgba(53,242,255,.28);background:linear-gradient(270deg,rgba(53,242,255,.045),transparent)}.telemetry-card b{display:block;margin-top:3px;color:var(--cyan);font-size:.67rem;font-weight:500}.telemetry-card b.warn{color:var(--amber)}
+.globe-zone{position:relative;z-index:5;display:flex;align-items:center;justify-content:center;min-width:0;height:100%}#earth-box{position:relative;width:min(28vw,306px,47vh);height:min(28vw,306px,47vh);min-height:0;flex:0 0 auto;aspect-ratio:1;border-radius:50%;filter:drop-shadow(0 0 18px rgba(53,242,255,.25));transition:.5s}#earth-box:before{content:"";position:absolute;inset:-9%;border:1px dashed rgba(53,242,255,.28);border-radius:50%;animation:spin 20s linear infinite;pointer-events:none}#earth-box:after{content:"";position:absolute;left:-13%;right:-13%;top:18%;height:1px;background:linear-gradient(90deg,transparent,var(--cyan),transparent);box-shadow:0 0 12px var(--cyan);opacity:.42;animation:scan 4.6s ease-in-out infinite;pointer-events:none}@keyframes spin{to{transform:rotate(360deg)}}@keyframes scan{0%,100%{top:18%;opacity:.12}50%{top:82%;opacity:.6}}
+/* V3.3 Phase 1 — USGS live seismic overlay */
+.quake-legend{position:absolute;left:50%;bottom:15px;z-index:9;transform:translateX(-50%);display:none;align-items:center;gap:10px;padding:5px 9px;border:1px solid rgba(53,242,255,.20);background:rgba(0,5,10,.78);backdrop-filter:blur(8px);font-size:.44rem;color:#83a7b3;letter-spacing:.4px;pointer-events:none}.center.quake-mode .quake-legend{display:flex}.quake-legend b{color:var(--cyan);font-weight:500}.qdot{width:7px;height:7px;border-radius:50%;display:inline-block;box-shadow:0 0 7px currentColor}.q25{color:var(--cyan);background:var(--cyan)}.q4{color:var(--amber);background:var(--amber)}.q5{color:var(--pink);background:var(--pink)}.q6{color:var(--red);background:var(--red)}
+.quake-intel{position:absolute;left:50%;bottom:45px;z-index:10;width:min(360px,52%);transform:translate(-50%,10px);padding:9px 11px;border:1px solid rgba(255,61,103,.38);background:linear-gradient(135deg,rgba(3,13,22,.94),rgba(20,4,15,.92));box-shadow:0 0 28px rgba(255,61,103,.12);opacity:0;visibility:hidden;transition:.22s;pointer-events:auto}.quake-intel.show{opacity:1;visibility:visible;transform:translate(-50%,0)}.quake-intel-head{display:flex;justify-content:space-between;gap:10px;align-items:center;color:var(--red);font-size:.50rem;letter-spacing:1px}.quake-intel-mag{font-size:.95rem;color:#fff;font-weight:700}.quake-intel-place{margin-top:4px;color:var(--cyan);font-size:.62rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.quake-intel-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-top:7px}.quake-intel-cell{padding:5px;border:1px solid rgba(53,242,255,.10);font-size:.43rem;color:#668895}.quake-intel-cell b{display:block;margin-top:2px;color:var(--amber);font-size:.55rem;font-weight:500}.quake-intel a{display:inline-block;margin-top:6px;color:#83dfff;text-decoration:none;font-size:.44rem}.quake-close{border:0;background:transparent;color:#7898a2;cursor:pointer;font-size:.7rem}.quake-close:hover{color:#fff}.quake-list-item{cursor:pointer;transition:.15s}.quake-list-item:hover{color:#fff;background:rgba(53,242,255,.035);padding-left:4px}.quake-list-item.active{color:#fff;border-left:2px solid var(--red);padding-left:5px;background:rgba(255,59,103,.05)}
+#radarMap{position:absolute;inset:48px 16px 58px;z-index:7;display:none;border:1px solid rgba(53,242,255,.28);background:#02070c}
+.center.radar-mode #radarMap{display:block}.center.radar-mode .earth-stage{display:none}
+.leaflet-container{background:#02070c}.leaflet-control-attribution{font-size:9px!important;background:rgba(0,0,0,.76)!important;color:#9fb8c1!important}.leaflet-control-attribution a{color:#53dfff!important}
+.radar-hud{position:absolute;left:16px;right:16px;bottom:14px;z-index:12;display:none;height:36px;align-items:center;gap:8px;padding:5px 8px;border:1px solid rgba(53,242,255,.25);background:linear-gradient(90deg,rgba(2,13,22,.96),rgba(7,8,22,.94));box-shadow:0 0 22px rgba(53,242,255,.08)}
+.center.radar-mode .radar-hud{display:flex}
+.radar-hud button,.focus-radar-hud button{width:29px;height:24px;border:1px solid rgba(53,242,255,.26);background:rgba(53,242,255,.035);color:var(--cyan);cursor:pointer}
+.radar-hud button:hover,.focus-radar-hud button:hover{border-color:var(--cyan);color:#fff}
+.radar-hud button:disabled,.focus-radar-hud button:disabled{opacity:.25;cursor:default}
+.radar-time{min-width:150px;color:var(--amber);font-size:.49rem;letter-spacing:.5px}
+.radar-range{flex:1;accent-color:#35f2ff;min-width:80px}
+.radar-frame{min-width:62px;text-align:right;color:#7897a4;font-size:.45rem}
+.radar-badge{padding:3px 6px;border:1px solid rgba(139,92,255,.28);color:var(--violet);font-size:.43rem;white-space:nowrap}
+.radar-focus-map{position:absolute;inset:0;display:none;background:#02070c}
+.focus-shell.radar-focus-mode .radar-focus-map{display:block}
+.focus-radar-hud{position:absolute;left:14px;right:14px;bottom:14px;z-index:600;display:none;align-items:center;gap:8px;padding:6px 8px;border:1px solid rgba(53,242,255,.28);background:rgba(1,10,18,.92)}
+.focus-shell.radar-focus-mode .focus-radar-hud{display:flex}
+.focus-radar-hud input{flex:1;accent-color:#35f2ff}
+.focus-radar-time{min-width:170px;color:var(--amber);font-size:.50rem}
+.focus-radar-frame{min-width:65px;text-align:right;color:#86a3ad;font-size:.46rem}
+
+.radar-contact{display:none}.radar-contact.show{display:block!important}
+.summary-panel{position:absolute;z-index:11;left:6%;right:6%;top:54px;bottom:24px;display:none;grid-template-columns:1.18fr .82fr;gap:10px;padding:10px;border:1px solid rgba(139,92,255,.32);background:linear-gradient(135deg,rgba(1,12,20,.93),rgba(10,5,22,.91));box-shadow:0 0 38px rgba(139,92,255,.12),inset 0 0 35px rgba(53,242,255,.025);backdrop-filter:blur(7px);overflow:auto}
+
+/* ---------- V3.3 PHASE 7 // GLOBAL SITUATION OVERVIEW ---------- */
+.global-legend{position:absolute;left:50%;bottom:15px;z-index:9;transform:translateX(-50%);display:none;align-items:center;gap:10px;padding:5px 9px;border:1px solid rgba(53,242,255,.20);background:rgba(0,5,10,.80);backdrop-filter:blur(8px);font-size:.43rem;color:#83a7b3;letter-spacing:.4px;pointer-events:none}
+.center.global-mode .global-legend{display:flex}
+.global-legend b{color:var(--cyan);font-weight:500}
+.gdot{width:7px;height:7px;border-radius:50%;display:inline-block;box-shadow:0 0 7px currentColor}
+.gq{color:var(--amber);background:var(--amber)}.ge{color:var(--violet);background:var(--violet)}.gs{color:var(--pink);background:var(--pink)}
+.global-contact-list{display:grid;gap:4px;margin-top:7px}
+.global-contact-btn{width:100%;display:grid;grid-template-columns:62px 1fr auto;align-items:center;gap:7px;text-align:left;padding:6px 7px;border:1px solid rgba(53,242,255,.11);background:rgba(0,0,0,.17);color:#8faab3;font-family:inherit;font-size:.48rem;cursor:pointer}
+.global-contact-btn:hover{border-color:rgba(53,242,255,.38);background:rgba(53,242,255,.045);color:#d7faff}
+.global-contact-btn .src{color:var(--cyan);letter-spacing:.6px}.global-contact-btn .route{color:var(--amber);font-size:.42rem}
+.global-note{margin-top:7px;color:#688692;font-size:.46rem;line-height:1.55}
+
+.center.summary-mode .summary-panel{display:grid}
+.center.summary-mode #earth-box{opacity:.22;filter:drop-shadow(0 0 22px rgba(139,92,255,.25))}
+.summary-col{min-width:0}
+.summary-kicker{font-size:.46rem;letter-spacing:1.3px;color:var(--violet);margin-bottom:5px}
+.summary-title{font-size:.72rem;color:#e8faff;letter-spacing:.7px;margin-bottom:8px}
+.summary-source-row{display:grid;grid-template-columns:1fr auto;gap:6px;padding:5px 7px;margin-bottom:4px;border-left:1px solid rgba(53,242,255,.26);background:rgba(53,242,255,.025);font-size:.48rem;color:#88a4ae}
+.summary-source-row b{color:#dffcff;font-weight:500;text-align:right}
+.summary-source-row.warn{border-left-color:var(--amber)}
+.summary-source-row.off{opacity:.48}
+.summary-interpret{padding:9px;border:1px solid rgba(255,61,154,.22);background:rgba(255,61,154,.025);font-size:.50rem;line-height:1.62;color:#a9c1ca}
+.summary-interpret b{display:block;color:var(--pink);font-size:.48rem;letter-spacing:1px;margin-bottom:6px}
+.summary-note{margin-top:7px;color:#617d88;font-size:.43rem;line-height:1.55}
+.summary-fresh{margin-top:8px;padding-top:7px;border-top:1px solid rgba(53,242,255,.12);font-size:.43rem;color:#678590;line-height:1.55}
+.focus-summary-event{display:none}
+.focus-summary-event.show{display:block!important}
+
+
+.right-panel{grid-column:3;grid-row:2;display:flex;flex-direction:column}.intel-body{padding:7px;overflow:auto;display:flex;flex-direction:column;gap:7px;min-height:0}.landmark-photo{position:relative;width:100%;aspect-ratio:16/9;border:1px solid rgba(53,242,255,.25);background:linear-gradient(135deg,#06131f,#01060b);overflow:hidden}.landmark-photo img{width:100%;height:100%;object-fit:cover;display:block;filter:saturate(.88) contrast(1.06) brightness(.78);transition:.3s}.landmark-photo:after{content:"LANDMARK VISUAL // WIKIMEDIA";position:absolute;left:5px;bottom:5px;padding:2px 5px;background:rgba(0,0,0,.72);font-size:.42rem;letter-spacing:1px;color:var(--cyan)}.photo-placeholder{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#557681;font-size:.52rem;letter-spacing:1px}.photo-credit{font-size:.42rem;color:#688893;line-height:1.35}.photo-credit a{color:#7fdfff;text-decoration:none}.map-frame{height:105px;border:1px solid rgba(53,242,255,.25);background:#000;overflow:hidden}.map-frame iframe{width:100%;height:100%;border:0;filter:saturate(.72) contrast(1.1) brightness(.72)}.data-card{padding:7px;background:rgba(53,242,255,.025);border-left:2px solid rgba(53,242,255,.30);font-size:.58rem}.data-row{display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px dashed rgba(53,242,255,.12)}.data-row:last-child{border-bottom:0}.value{color:var(--amber);text-align:right}.desc{padding:8px;min-height:70px;background:rgba(0,0,0,.28);border-left:2px solid rgba(139,92,255,.38);font-size:.58rem;line-height:1.55;color:#bed3db}.source-badges{display:flex;flex-wrap:wrap;gap:4px}.source-badge{padding:3px 5px;border:1px solid rgba(53,242,255,.18);font-size:.44rem;color:#88b8c5}.source-badge.live{color:var(--green);border-color:rgba(80,255,177,.28)}
+.console{grid-column:1/4;grid-row:3;position:relative;min-height:0;margin:0 clamp(8px,3.5vw,70px);padding:36px 4.5% 17px;display:grid;grid-template-columns:minmax(270px,.9fr) minmax(0,2.1fr);gap:14px;background:linear-gradient(180deg,rgba(7,32,47,.97),rgba(1,8,15,.99));clip-path:polygon(7% 0,93% 0,100% 100%,0 100%);border-top:1px solid rgba(53,242,255,.55);box-shadow:0 -14px 45px rgba(53,242,255,.08),inset 0 1px rgba(255,255,255,.06);overflow:hidden}.console:before{content:"PLANETARY ANALYSIS DECK // LIVE DATA INTERFACE";position:absolute;top:11px;left:50%;transform:translateX(-50%);font-size:.54rem;letter-spacing:3px;color:rgba(53,242,255,.65);white-space:nowrap}.console:after{content:"";position:absolute;left:5%;right:5%;bottom:0;height:11px;border-top:1px solid rgba(53,242,255,.24);background:linear-gradient(180deg,rgba(53,242,255,.08),#000)}
+.analysis-display{min-width:0;min-height:0;height:100%;overflow:hidden;border:1px solid rgba(53,242,255,.20);background:linear-gradient(145deg,rgba(53,242,255,.055),rgba(139,92,255,.025) 45%,rgba(0,0,0,.22));padding:10px;display:grid;grid-template-rows:auto auto minmax(0,1fr);gap:8px;box-shadow:inset 0 1px rgba(255,255,255,.035),inset 0 -18px 35px rgba(0,0,0,.22)}.analysis-head{display:flex;justify-content:space-between;align-items:center;font-size:.61rem;color:var(--cyan);letter-spacing:1px}.analysis-head span:last-child{color:var(--green)}.core-strip{display:grid;grid-template-columns:70px 1fr;gap:10px;align-items:center;padding:6px 7px;border:1px solid rgba(53,242,255,.11);background:linear-gradient(90deg,rgba(0,0,0,.28),rgba(53,242,255,.025))}.core-orb{position:relative;width:54px;height:54px;margin:auto;border-radius:50%;border:1px solid rgba(53,242,255,.42);box-shadow:0 0 15px rgba(53,242,255,.13),inset 0 0 16px rgba(53,242,255,.10);background:radial-gradient(circle at 42% 38%,rgba(53,242,255,.20),transparent 35%),repeating-linear-gradient(0deg,transparent 0 8px,rgba(53,242,255,.10) 9px),radial-gradient(circle,rgba(0,50,70,.35),rgba(0,0,0,.55))}.core-orb:before{content:"";position:absolute;inset:8px -7px;border:1px dashed rgba(139,92,255,.45);border-radius:50%;animation:spin 7s linear infinite}.core-orb:after{content:"";position:absolute;left:5px;right:5px;top:50%;height:1px;background:linear-gradient(90deg,transparent,var(--cyan),transparent);box-shadow:0 0 7px var(--cyan)}.core-copy{font-size:.48rem;line-height:1.5;color:#6f909c;letter-spacing:.5px}.core-copy b{display:block;color:var(--cyan);font-size:.62rem;letter-spacing:1px}.core-copy span{color:var(--green)}.analysis-log{min-height:0;overflow:auto;overscroll-behavior:contain;font-size:.58rem;line-height:1.5;color:#b9d0d8}.metric-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}.metric{padding:6px;border:1px solid rgba(53,242,255,.12);background:rgba(0,0,0,.18)}.metric b{display:block;color:var(--amber);font-size:.72rem;margin-top:2px}.mini-list{display:grid;gap:4px}.mini-item{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px dashed rgba(53,242,255,.10)}
+.mode-grid{min-height:0;align-self:start;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:64px;gap:8px;align-content:start}.mode-btn{position:relative;height:64px;min-height:64px;max-height:64px;padding:8px 10px;border:1px solid transparent;color:#87a9b4;background:linear-gradient(180deg,#071824 0%,#03101a 48%,#01080e 100%) padding-box,linear-gradient(120deg,rgba(53,242,255,.16),rgba(139,92,255,.10)) border-box;cursor:pointer;text-align:left;overflow:hidden;transition:.2s;box-shadow:inset 0 1px rgba(255,255,255,.035),inset 0 -10px 18px rgba(0,0,0,.30),0 4px 0 rgba(0,0,0,.45)}.mode-btn:before{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 0 38%,rgba(255,255,255,.055) 48%,transparent 58%);transform:translateX(-130%);transition:.45s}.mode-btn:after{content:"";position:absolute;left:8px;right:8px;bottom:4px;height:1px;background:linear-gradient(90deg,transparent,rgba(53,242,255,.18),transparent)}.mode-btn:hover:before{transform:translateX(130%)}.mode-btn:hover{transform:translateY(-2px);color:#fff;border-color:rgba(53,242,255,.28);box-shadow:inset 0 1px rgba(255,255,255,.05),inset 0 -10px 18px rgba(0,0,0,.24),0 6px 0 rgba(0,0,0,.45),0 0 16px rgba(53,242,255,.08)}.mode-btn:active{transform:translateY(2px);box-shadow:inset 0 4px 14px rgba(0,0,0,.55),0 1px 0 rgba(0,0,0,.5)}.mode-btn.active{color:#fff;background:linear-gradient(180deg,rgba(9,35,50,.98),rgba(3,13,22,.99)) padding-box,conic-gradient(from var(--a,0deg),var(--cyan),var(--blue),var(--violet),var(--pink),var(--cyan)) border-box;animation:aiFlow 5s linear infinite;box-shadow:inset 0 0 22px rgba(53,242,255,.08),0 5px 0 rgba(0,0,0,.45),0 0 18px rgba(53,242,255,.15)}.mode-btn.active:after{height:2px;background:linear-gradient(90deg,transparent,var(--cyan),var(--violet),transparent);box-shadow:0 0 8px rgba(53,242,255,.55)}.mode-btn .num{font-size:.45rem;color:#587783}.mode-btn strong{display:block;margin-top:3px;font-size:.62rem;letter-spacing:.7px}.mode-btn small{display:block;margin-top:3px;font-size:.46rem;color:#668895}.mode-btn.active .num,.mode-btn.active small{color:#a9d6df}
+.footer-credit{position:fixed;right:18px;bottom:5px;z-index:8;font-size:9px;color:#54717c;opacity:.7}.footer-credit a{color:#6fa7b8;text-decoration:none}
+
+
+/* V3.3 Phase 2 — NASA EONET live natural-event overlay */
+.event-legend{
+  position:absolute;left:50%;bottom:15px;z-index:9;transform:translateX(-50%);
+  display:none;align-items:center;gap:9px;padding:5px 9px;
+  border:1px solid rgba(53,242,255,.20);background:rgba(0,5,10,.80);
+  backdrop-filter:blur(8px);font-size:.43rem;color:#83a7b3;letter-spacing:.35px;
+  pointer-events:none;white-space:nowrap
+}
+.center.event-mode .event-legend{display:flex}
+.event-legend b{color:var(--cyan);font-weight:500}
+.edot{width:7px;height:7px;border-radius:50%;display:inline-block;box-shadow:0 0 8px currentColor}
+.e-storm{color:#ff3d9a;background:#ff3d9a}
+.e-fire{color:#ff9f43;background:#ff9f43}
+.e-volcano{color:#ff3b67;background:#ff3b67}
+.e-flood{color:#35f2ff;background:#35f2ff}
+.e-other{color:#8b5cff;background:#8b5cff}
+
+.event-intel{
+  position:absolute;left:50%;bottom:45px;z-index:11;width:min(390px,56%);
+  transform:translate(-50%,10px);padding:10px 11px;
+  border:1px solid rgba(139,92,255,.42);
+  background:linear-gradient(135deg,rgba(3,13,22,.95),rgba(13,5,25,.94));
+  box-shadow:0 0 30px rgba(139,92,255,.14);
+  opacity:0;visibility:hidden;transition:.22s;pointer-events:auto
+}
+.event-intel.show{opacity:1;visibility:visible;transform:translate(-50%,0)}
+.event-intel-head{display:flex;justify-content:space-between;gap:10px;align-items:center;color:var(--violet);font-size:.50rem;letter-spacing:1px}
+.event-intel-title{margin-top:4px;color:#fff;font-size:.65rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.event-intel-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-top:7px}
+.event-intel-cell{padding:5px;border:1px solid rgba(53,242,255,.10);font-size:.43rem;color:#668895}
+.event-intel-cell b{display:block;margin-top:2px;color:var(--amber);font-size:.54rem;font-weight:500}
+.event-intel a{display:inline-block;margin-top:7px;color:#83dfff;text-decoration:none;font-size:.44rem}
+.event-close{border:0;background:transparent;color:#7898a2;cursor:pointer;font-size:.7rem}
+.event-close:hover{color:#fff}
+.event-list-item{cursor:pointer;transition:.15s}
+.event-list-item:hover{color:#fff;background:rgba(139,92,255,.05);padding-left:4px}
+.event-list-item.active{color:#fff;border-left:2px solid var(--violet);padding-left:5px;background:rgba(139,92,255,.07)}
+.focus-nasa-event{display:none}
+.focus-nasa-event.show{display:block!important}
+
+
+/* V3.3 Phase 3 — Weather & Atmosphere Intelligence */
+.wx-intel{
+  position:absolute;left:50%;bottom:45px;z-index:12;width:min(410px,58%);
+  transform:translate(-50%,10px);padding:10px 11px;
+  border:1px solid rgba(53,242,255,.36);
+  background:linear-gradient(135deg,rgba(3,13,22,.96),rgba(4,17,27,.94));
+  box-shadow:0 0 30px rgba(53,242,255,.12);
+  opacity:0;visibility:hidden;transition:.22s;pointer-events:auto
+}
+.wx-intel.atmo{border-color:rgba(80,255,177,.38);box-shadow:0 0 30px rgba(80,255,177,.10)}
+.wx-intel.show{opacity:1;visibility:visible;transform:translate(-50%,0)}
+.wx-intel-head{display:flex;justify-content:space-between;gap:10px;align-items:center;color:var(--cyan);font-size:.50rem;letter-spacing:1px}
+.wx-intel.atmo .wx-intel-head{color:var(--green)}
+.wx-intel-title{margin-top:4px;color:#fff;font-size:.67rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wx-intel-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-top:7px}
+.wx-intel-cell{padding:5px;border:1px solid rgba(53,242,255,.10);font-size:.43rem;color:#668895}
+.wx-intel-cell b{display:block;margin-top:2px;color:var(--amber);font-size:.54rem;font-weight:500}
+.wx-close{border:0;background:transparent;color:#7898a2;cursor:pointer;font-size:.7rem}
+.wx-close:hover{color:#fff}
+.wx-legend{
+  position:absolute;left:50%;bottom:15px;z-index:9;transform:translateX(-50%);
+  display:none;align-items:center;gap:9px;padding:5px 9px;
+  border:1px solid rgba(53,242,255,.20);background:rgba(0,5,10,.80);
+  backdrop-filter:blur(8px);font-size:.43rem;color:#83a7b3;letter-spacing:.35px;
+  pointer-events:none;white-space:nowrap
+}
+.center.wx-mode .wx-legend{display:flex}
+.wx-legend b{color:var(--cyan);font-weight:500}
+.wdot{width:7px;height:7px;border-radius:50%;display:inline-block;box-shadow:0 0 8px currentColor}
+.w-cold{color:#35f2ff;background:#35f2ff}
+.w-mild{color:#50ffb1;background:#50ffb1}
+.w-warm{color:#ffd166;background:#ffd166}
+.w-hot{color:#ff3d9a;background:#ff3d9a}
+.a-good{color:#50ffb1;background:#50ffb1}
+.a-mod{color:#ffd166;background:#ffd166}
+.a-sensitive{color:#ff9f43;background:#ff9f43}
+.a-bad{color:#ff3d9a;background:#ff3d9a}
+.focus-wx-event{display:none}
+.focus-wx-event.show{display:block!important}
+
+
+/* V3.3 Phase 4 — NOAA SWPC Space Weather Intelligence */
+.space-intel{
+  position:absolute;left:50%;bottom:45px;z-index:13;width:min(430px,60%);
+  transform:translate(-50%,10px);padding:10px 11px;
+  border:1px solid rgba(139,92,255,.48);
+  background:linear-gradient(135deg,rgba(3,10,22,.97),rgba(16,5,29,.95));
+  box-shadow:0 0 34px rgba(139,92,255,.15),inset 0 0 24px rgba(53,242,255,.025);
+  opacity:0;visibility:hidden;transition:.22s;pointer-events:auto
+}
+.space-intel.show{opacity:1;visibility:visible;transform:translate(-50%,0)}
+.space-intel-head{display:flex;align-items:center;justify-content:space-between;gap:10px;color:var(--violet);font-size:.50rem;letter-spacing:1px}
+.space-intel-title{margin-top:4px;color:#fff;font-size:.67rem}
+.space-intel-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-top:7px}
+.space-intel-cell{padding:5px;border:1px solid rgba(139,92,255,.17);font-size:.43rem;color:#718a9a}
+.space-intel-cell b{display:block;margin-top:2px;color:var(--amber);font-size:.55rem;font-weight:500}
+.space-intel-note{margin-top:6px;color:#7995a2;font-size:.43rem;line-height:1.45}
+.center.space-mode .viewport-frame{box-shadow:inset 0 0 55px rgba(139,92,255,.035)}
+.space-legend{
+  position:absolute;left:50%;bottom:15px;z-index:9;transform:translateX(-50%);
+  display:none;align-items:center;gap:9px;padding:5px 9px;
+  border:1px solid rgba(139,92,255,.26);background:rgba(3,2,12,.82);
+  backdrop-filter:blur(8px);font-size:.43rem;color:#8fa4b0;letter-spacing:.35px;
+  pointer-events:none;white-space:nowrap
+}
+.center.space-mode .space-legend{display:flex}
+.space-legend b{color:var(--violet);font-weight:500}
+.space-dot{width:7px;height:7px;border-radius:50%;display:inline-block}
+.sd-cyan{background:var(--cyan);box-shadow:0 0 8px var(--cyan)}
+.sd-violet{background:var(--violet);box-shadow:0 0 8px var(--violet)}
+.sd-pink{background:var(--pink);box-shadow:0 0 8px var(--pink)}
+.focus-space-event{display:none}
+.focus-space-event.show{display:block!important}
+
+/* V3.3 Phase 1.5 — reusable Focus View */
+.focus-trigger{position:absolute;top:12px;right:108px;z-index:12;height:25px;padding:0 9px;border:1px solid rgba(53,242,255,.28);background:rgba(1,10,18,.72);color:var(--cyan);font-size:.48rem;letter-spacing:1px;cursor:pointer;box-shadow:inset 0 0 14px rgba(53,242,255,.03);transition:.2s}
+.focus-trigger:hover{border-color:rgba(139,92,255,.75);color:#fff;box-shadow:0 0 18px rgba(139,92,255,.18),inset 0 0 18px rgba(53,242,255,.06)}
+.focus-overlay{position:fixed;inset:0;z-index:1000;display:none;align-items:center;justify-content:center;padding:3vh 3vw;background:radial-gradient(circle at 50% 45%,rgba(0,90,135,.17),rgba(0,0,0,.88) 58%,rgba(0,0,0,.96));backdrop-filter:blur(8px)}
+.focus-overlay.show{display:flex}
+.focus-shell{position:relative;width:min(94vw,1540px);height:min(90vh,900px);display:grid;grid-template-columns:minmax(0,1fr) clamp(260px,24vw,370px);grid-template-rows:44px minmax(0,1fr) 36px;background:linear-gradient(145deg,rgba(2,13,22,.98),rgba(0,5,10,.98));border:1px solid rgba(53,242,255,.38);box-shadow:0 0 80px rgba(0,190,255,.18),inset 0 0 90px rgba(53,242,255,.035);clip-path:polygon(0 0,calc(100% - 24px) 0,100% 24px,100% 100%,24px 100%,0 calc(100% - 24px))}
+.focus-shell:before{content:"";position:absolute;inset:12px;pointer-events:none;background:linear-gradient(var(--cyan),var(--cyan)) left top/88px 1px no-repeat,linear-gradient(var(--cyan),var(--cyan)) left top/1px 88px no-repeat,linear-gradient(var(--cyan),var(--cyan)) right bottom/88px 1px no-repeat,linear-gradient(var(--cyan),var(--cyan)) right bottom/1px 88px no-repeat;opacity:.18}
+.focus-head{grid-column:1/3;display:flex;align-items:center;justify-content:space-between;padding:0 16px;border-bottom:1px solid rgba(53,242,255,.22);color:var(--cyan);font-size:.65rem;letter-spacing:1.8px;background:linear-gradient(90deg,rgba(53,242,255,.08),transparent 48%,rgba(139,92,255,.05))}
+.focus-head-actions{display:flex;align-items:center;gap:8px}.focus-mode{color:var(--green);font-size:.52rem}.focus-close{width:29px;height:27px;border:1px solid rgba(255,61,103,.35);background:rgba(30,2,10,.6);color:var(--pink);cursor:pointer;font-size:.9rem}.focus-close:hover{background:rgba(255,61,103,.12);color:#fff}
+.focus-main{grid-column:1;grid-row:2;position:relative;min-width:0;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;background:radial-gradient(circle at center,rgba(0,170,230,.10),transparent 58%)}
+.focus-main:before{content:"";position:absolute;left:15%;right:15%;top:8%;bottom:7%;background:linear-gradient(90deg,transparent,rgba(53,242,255,.025),rgba(53,242,255,.08),rgba(53,242,255,.025),transparent);clip-path:polygon(43% 0,57% 0,100% 100%,0 100%);filter:blur(3px);pointer-events:none}
+.focus-earth-host{position:relative;width:100%;height:100%;display:flex;align-items:center;justify-content:center}
+.focus-overlay #earth-box{width:min(62vh,48vw,590px);height:min(62vh,48vw,590px);max-width:none;filter:drop-shadow(0 0 34px rgba(53,242,255,.34))}
+.focus-overlay #earth-box:before{inset:-11%;border-color:rgba(53,242,255,.38)}
+.focus-side{grid-column:2;grid-row:2;padding:14px;overflow:auto;border-left:1px solid rgba(53,242,255,.20);background:linear-gradient(180deg,rgba(5,20,31,.78),rgba(1,8,14,.88))}
+.focus-side-title{margin-bottom:10px;color:var(--amber);font-size:.56rem;letter-spacing:1.3px}.focus-target{padding:10px;border:1px solid rgba(53,242,255,.16);background:rgba(53,242,255,.025);font-size:.52rem;color:var(--muted);line-height:1.65}.focus-target b{display:block;color:var(--cyan);font-size:.76rem;font-weight:500}.focus-event{margin-top:10px;padding:12px;border:1px solid rgba(255,61,103,.28);background:linear-gradient(135deg,rgba(16,4,13,.68),rgba(2,11,19,.82));font-size:.53rem;color:#8faab3;line-height:1.65}.focus-event .label{color:var(--pink);font-size:.50rem;letter-spacing:1px}.focus-event h3{margin:5px 0 10px;color:#fff;font-size:.76rem;font-weight:500}.focus-event-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}.focus-event-grid div{padding:7px;border:1px solid rgba(53,242,255,.12);background:rgba(0,0,0,.18)}.focus-event-grid b{display:block;margin-top:2px;color:var(--amber);font-size:.68rem}.focus-event a{display:inline-block;margin-top:10px;color:var(--cyan);text-decoration:none;border-bottom:1px solid rgba(53,242,255,.28)}
+.focus-hint{margin-top:12px;padding-top:10px;border-top:1px solid rgba(53,242,255,.12);font-size:.49rem;color:#607d87;line-height:1.7}.focus-footer{grid-column:1/3;grid-row:3;display:flex;align-items:center;justify-content:center;gap:18px;border-top:1px solid rgba(53,242,255,.14);font-size:.46rem;color:#607d87;letter-spacing:.7px}.focus-footer span{color:var(--cyan)}
+body.focus-open .bridge{filter:brightness(.42) saturate(.72)}
+@media(max-width:850px){.focus-shell{height:94vh;grid-template-columns:1fr;grid-template-rows:42px minmax(0,1fr) minmax(180px,30vh) 32px}.focus-head,.focus-footer{grid-column:1}.focus-main{grid-column:1;grid-row:2}.focus-side{grid-column:1;grid-row:3;border-left:0;border-top:1px solid rgba(53,242,255,.20)}.focus-footer{grid-row:4}.focus-overlay #earth-box{width:min(48vh,72vw,470px);height:min(48vh,72vw,470px)}.focus-trigger{right:98px}}
+
+
+@media (min-width:1051px) and (max-height:820px){
+  .mode-grid{grid-auto-rows:58px;gap:6px}
+  .mode-btn{height:58px;min-height:58px;max-height:58px;padding:6px 9px}
+  .mode-btn strong{margin-top:2px}
+  .mode-btn small{margin-top:2px}
+}
+
+@media(max-width:1050px){body{overflow:auto}.bridge{width:100%;height:auto;min-height:100vh;margin:0;grid-template-columns:1fr;grid-template-rows:38px minmax(430px,62vh) auto auto auto;clip-path:none}.topbar{grid-column:1}.topbar span:first-child,.topbar span:last-child{display:none}.center{grid-column:1;grid-row:2}.left-panel{grid-column:1;grid-row:3;max-height:420px}.right-panel{grid-column:1;grid-row:4;max-height:560px}.console{grid-column:1;grid-row:5;margin:0;clip-path:none;grid-template-columns:1fr;padding:38px 10px 18px}.mode-grid{grid-template-columns:repeat(3,1fr)}.analysis-viewport{width:100%;max-height:none}.earth-stage{grid-template-columns:1fr minmax(230px,1.4fr) 1fr;padding-left:3%;padding-right:3%}#earth-box{width:min(35vw,292px);height:min(35vw,292px)}}
+@media(max-width:600px){.quake-intel{width:88%;bottom:42px}.quake-legend{gap:6px;font-size:.40rem}.telemetry{display:none}.earth-stage{grid-template-columns:1fr;padding:46px 18px 20px}#earth-box{width:min(62vw,270px);height:min(62vw,270px)}.mode-grid{grid-template-columns:repeat(2,1fr)}.console:before{font-size:.44rem;letter-spacing:1.4px}.topbar{justify-content:center}.viewport-title{font-size:.46rem}.map-frame{height:160px}}
+
+/* P7.2 DIAGNOSTIC: non-destructive Earth renderer status overlay */
+.earth-diag-launch{position:fixed;right:16px;bottom:16px;z-index:12010;background:#071c2b;color:#35f2ff;border:1px solid #35f2ff;padding:9px 12px;cursor:pointer;font-size:12px;letter-spacing:.5px;box-shadow:0 0 12px #00b5ff40}
+.earth-diag-panel{position:fixed;right:16px;bottom:58px;z-index:12011;width:min(430px,calc(100vw - 32px));max-height:70vh;overflow:auto;padding:14px;background:#030b14f5;color:#c5f7ff;border:1px solid #35f2ff80;box-shadow:0 0 28px #00b5ff30;font:12px/1.65 ui-monospace,Menlo,Consolas,monospace;display:none;white-space:normal}
+.earth-diag-panel.show{display:block}
+.earth-diag-panel h3{color:#35f2ff;margin:0 0 8px;font-size:13px}
+.earth-diag-panel pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0;color:#c5f7ff}
+.earth-diag-panel button{background:#092030;color:#ffe56b;border:1px solid #35f2ff66;padding:7px 9px;margin:3px 5px 3px 0;cursor:pointer;font-size:11px}
+.earth-diag-panel .diag-note{color:#88a8b6;font-size:11px}
+</style>
+</head>
+<body>
+<div class="space-bg"></div>
+<main class="bridge">
+  <header class="topbar">
+    <span>[SYS.SECURE // STARSHIP ORBITAL HUD // V3.3-P7.5-RC1]</span>
+    <span class="live">PLANETARY INTELLIGENCE NETWORK: ONLINE</span>
+    <span id="utcClock">UTC --:--:--</span>
+  </header>
+
+  <aside class="panel left-panel">
+    <div class="panel-head"><span>[GLOBAL TARGET NODES]</span><span style="color:var(--amber)">AI LINK</span></div>
+    <div class="target-list" id="targetList"></div>
+  </aside>
+
+  <section class="center" id="centerViewport">
+    <div class="analysis-viewport">
+      <div class="viewport-title">[PLANETARY VIEWPORT // 16:9 LIVE ANALYSIS // FOCUS READY]</div>
+      <button class="focus-trigger" id="focusOpen" type="button" title="放大中央地球分析區">⛶ FOCUS</button>
+      <div class="mode-chip" id="modeChip">GLOBAL VIEW</div>
+      <div class="earth-stage">
+        <div class="holo-beam"></div>
+        <div class="telemetry left">
+          <div class="telemetry-card">TARGET NODE<b id="hudTarget">TAIPEI 101</b></div>
+          <div class="telemetry-card">LOCAL WEATHER<b id="hudWeather">LINKING...</b></div>
+          <div class="telemetry-card">COORDINATES<b id="hudCoords">25.03° N · 121.56° E</b></div>
+        </div>
+        <div class="globe-zone"><div id="earth-box"></div></div>
+        <div class="telemetry right">
+          <div class="telemetry-card">ANALYSIS MODE<b id="hudMode">GLOBAL</b></div>
+          <div class="telemetry-card">OPEN EVENTS<b id="hudEvents" class="warn">SCANNING...</b></div>
+          <div class="telemetry-card">DATA NETWORK<b id="hudNetwork">NASA · USGS · NOAA</b></div>
+        </div>
+      </div>
+      <div class="quake-intel" id="quakeIntel" role="status" aria-live="polite">
+        <div class="quake-intel-head"><span>USGS // SEISMIC CONTACT</span><button class="quake-close" id="quakeClose" type="button" aria-label="關閉地震情報">×</button></div>
+        <div class="quake-intel-place" id="quakePlace">SELECT A SEISMIC MARKER</div>
+        <div class="quake-intel-grid">
+          <div class="quake-intel-cell">MAGNITUDE<b id="quakeMag">--</b></div>
+          <div class="quake-intel-cell">DEPTH<b id="quakeDepth">--</b></div>
+          <div class="quake-intel-cell">AGE<b id="quakeAge">--</b></div>
+        </div>
+        <a id="quakeLink" href="#" target="_blank" rel="noopener">OPEN USGS EVENT ↗</a>
+      </div>
+      <div class="global-legend" id="globalLegend"><b>GLOBAL // SIGNIFICANT CONTACTS</b><span><i class="gdot gq"></i> M4.5+ SEISMIC</span><span><i class="gdot ge"></i> EONET PRIORITY</span><span><i class="gdot gs"></i> SPACE STATUS</span></div>
+      <div class="quake-legend" id="quakeLegend"><b>USGS M2.5+ / 24H</b><span><i class="qdot q25"></i> 2.5–3.9</span><span><i class="qdot q4"></i> 4.0–4.9</span><span><i class="qdot q5"></i> 5.0–5.9</span><span><i class="qdot q6"></i> 6+</span></div>
+      <div class="event-intel" id="eventIntel" role="status" aria-live="polite">
+        <div class="event-intel-head"><span>NASA EONET // NATURAL EVENT CONTACT</span><button class="event-close" id="eventClose" type="button" aria-label="關閉天然事件情報">×</button></div>
+        <div class="event-intel-title" id="eventTitle">SELECT A NATURAL EVENT MARKER</div>
+        <div class="event-intel-grid">
+          <div class="event-intel-cell">CATEGORY<b id="eventCategory">--</b></div>
+          <div class="event-intel-cell">DATE<b id="eventDate">--</b></div>
+          <div class="event-intel-cell">MAGNITUDE<b id="eventMagnitude">--</b></div>
+        </div>
+        <a id="eventLink" href="https://eonet.gsfc.nasa.gov/" target="_blank" rel="noopener">OPEN EONET EVENT ↗</a>
+      </div>
+      <div class="event-legend" id="eventLegend">
+        <b>NASA EONET</b>
+        <span><i class="edot e-storm"></i> STORM</span>
+        <span><i class="edot e-fire"></i> FIRE</span>
+        <span><i class="edot e-volcano"></i> VOLCANO</span>
+        <span><i class="edot e-flood"></i> FLOOD / ICE</span>
+        <span><i class="edot e-other"></i> OTHER</span>
+      </div>
+      <div class="wx-intel" id="wxIntel" role="status" aria-live="polite">
+        <div class="wx-intel-head"><span id="wxIntelHead">OPEN-METEO // WEATHER CONTACT</span><button class="wx-close" id="wxClose" type="button" aria-label="關閉氣象情報">×</button></div>
+        <div class="wx-intel-title" id="wxIntelTitle">SELECT A WEATHER NODE</div>
+        <div class="wx-intel-grid">
+          <div class="wx-intel-cell"><span id="wxL1">TEMP</span><b id="wxV1">--</b></div>
+          <div class="wx-intel-cell"><span id="wxL2">HUMIDITY</span><b id="wxV2">--</b></div>
+          <div class="wx-intel-cell"><span id="wxL3">WIND</span><b id="wxV3">--</b></div>
+          <div class="wx-intel-cell"><span id="wxL4">CLOUD</span><b id="wxV4">--</b></div>
+          <div class="wx-intel-cell"><span id="wxL5">PRESSURE</span><b id="wxV5">--</b></div>
+          <div class="wx-intel-cell"><span id="wxL6">SOURCE</span><b id="wxV6">OPEN-METEO</b></div>
+        </div>
+      </div>
+      <div class="wx-legend" id="wxLegend">
+        <b id="wxLegendTitle">WEATHER NODES</b>
+        <span id="wxLegendA"><i class="wdot w-cold"></i> COLD</span>
+        <span id="wxLegendB"><i class="wdot w-mild"></i> MILD</span>
+        <span id="wxLegendC"><i class="wdot w-warm"></i> WARM</span>
+        <span id="wxLegendD"><i class="wdot w-hot"></i> HOT</span>
+      </div>
+      <div class="space-intel" id="spaceIntel" role="status" aria-live="polite">
+        <div class="space-intel-head"><span>NOAA SWPC // SPACE WEATHER CONTACT</span><button class="wx-close" id="spaceClose" type="button" aria-label="關閉太空天氣情報">×</button></div>
+        <div class="space-intel-title" id="spaceIntelTitle">EARTH MAGNETOSPHERE // LIVE CONDITIONS</div>
+        <div class="space-intel-grid">
+          <div class="space-intel-cell">PLANETARY Kp<b id="spaceKp">--</b></div>
+          <div class="space-intel-cell">SOLAR WIND<b id="spaceWind">--</b></div>
+          <div class="space-intel-cell">IMF Bz<b id="spaceBz">--</b></div>
+          <div class="space-intel-cell">GEOMAGNETIC<b id="spaceG">G--</b></div>
+          <div class="space-intel-cell">RADIO BLACKOUT<b id="spaceR">R--</b></div>
+          <div class="space-intel-cell">LATEST X-RAY<b id="spaceXray">--</b></div>
+        </div>
+        <div class="space-intel-note" id="spaceStamp">NOAA SWPC operational data // timestamps loading...</div>
+      </div>
+      <div class="space-legend" id="spaceLegend">
+        <b>NOAA SWPC // EARTH-SPACE ENVIRONMENT</b>
+        <span><i class="space-dot sd-cyan"></i> MAGNETOSPHERE</span>
+        <span><i class="space-dot sd-violet"></i> SOLAR WIND</span>
+        <span><i class="space-dot sd-pink"></i> DISTURBANCE</span>
+      </div>
+      <div id="radarMap"></div>
+      <div class="radar-hud" id="radarHud">
+        <span class="radar-badge">RAINVIEWER // PAST RADAR</span>
+        <button id="radarPrev" type="button" aria-label="上一個雷達影格">◀</button>
+        <input class="radar-range" id="radarRange" type="range" min="0" max="0" value="0" step="1" aria-label="雷達時間軸">
+        <button id="radarNext" type="button" aria-label="下一個雷達影格">▶</button>
+        <span class="radar-time" id="radarTime">--</span>
+        <span class="radar-frame" id="radarFrame">0 / 0</span>
+      </div>
+      <div class="summary-panel" id="summaryPanel" aria-live="polite">
+        <div class="summary-col">
+          <div class="summary-kicker">PLANETARY INTELLIGENCE BRIEF // OBSERVED DATA</div>
+          <div class="summary-title" id="summaryTarget">ACTIVE TARGET // --</div>
+          <div id="summaryObserved">Waiting for intelligence synthesis…</div>
+          <div class="summary-fresh" id="summaryFreshness">DATA FRESHNESS // --</div>
+        </div>
+        <div class="summary-col">
+          <div class="summary-kicker">SYNTHESIS ENGINE V1.1</div>
+          <div class="summary-title">AI INTERPRETATION</div>
+          <div class="summary-interpret" id="summaryInterpret"><b>INTERPRETATION</b>Waiting for observed data.</div>
+          <div class="summary-note">Observed Data 與 Interpretation 分離顯示。此版本使用瀏覽器端 deterministic synthesis rules，不呼叫外部 LLM，也不把系統推論冒充 NASA / USGS / NOAA / Open-Meteo / RainViewer 的官方結論。</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <aside class="panel right-panel">
+    <div class="panel-head"><span>[TARGET ANALYZER]</span><span id="targetStatus" style="color:var(--green)">ONLINE</span></div>
+    <div class="intel-body">
+      <div class="landmark-photo">
+        <div class="photo-placeholder" id="photoPlaceholder">LOADING LANDMARK VISUAL...</div>
+        <img id="landmarkPhoto" alt="地標照片" hidden />
+      </div>
+      <div class="photo-credit" id="photoCredit">Photo source: Wikimedia / Wikipedia open media</div>
+      <div class="map-frame"><iframe id="mapIframe" src="about:blank" loading="lazy"></iframe></div>
+      <div class="data-card">
+        <div class="data-row"><span>目標</span><span class="value" id="targetName">台北 101</span></div>
+        <div class="data-row"><span>座標</span><span class="value" id="targetCoords">25.03° N, 121.56° E</span></div>
+        <div class="data-row"><span>目前模式</span><span class="value" id="targetMode">GLOBAL</span></div>
+        <div class="data-row"><span>資料時間</span><span class="value" id="dataTime">--</span></div>
+      </div>
+      <div class="desc" id="rightDesc">系統正在建立地球情報鏈路。選擇左側地標，再從下方九宮格切換分析模式。</div>
+      <div class="source-badges">
+        <span class="source-badge live">NASA EONET</span><span class="source-badge live">USGS</span><span class="source-badge live">NOAA SWPC</span><span class="source-badge live">OPEN-METEO</span><span class="source-badge">RAINVIEWER</span><span class="source-badge">WIKIMEDIA</span><span class="source-badge">CWA READY*</span>
+      </div>
+    </div>
+  </aside>
+
+  <section class="console">
+    <div class="analysis-display">
+      <div class="analysis-head"><span id="analysisTitle">GLOBAL SYSTEM STATUS</span><span id="analysisState">READY</span></div>
+      <div class="core-strip" aria-label="Earth Core Monitor">
+        <div class="core-orb" aria-hidden="true"></div>
+        <div class="core-copy"><b>EARTH CORE MONITOR</b><span>LIVE SENSOR BUS</span><br>Planetary telemetry synchronized with the active analysis mode.</div>
+      </div>
+      <div class="analysis-log" id="analysisLog"></div>
+    </div>
+    <div class="mode-grid" id="modeGrid" aria-label="九宮格行星分析模式">
+      <button class="mode-btn active" data-mode="global"><span class="num">01</span><strong>🌍 GLOBAL</strong><small>地球總覽</small></button>
+      <button class="mode-btn" data-mode="weather"><span class="num">02</span><strong>☁ WEATHER</strong><small>即時氣象</small></button>
+      <button class="mode-btn" data-mode="atmosphere"><span class="num">03</span><strong>◌ ATMOSPHERE</strong><small>大氣分析</small></button>
+      <button class="mode-btn" data-mode="storms"><span class="num">04</span><strong>🌀 STORMS</strong><small>全球風暴</small></button>
+      <button class="mode-btn" data-mode="quakes"><span class="num">05</span><strong>◉ EARTHQUAKES</strong><small>USGS 地震</small></button>
+      <button class="mode-btn" data-mode="events"><span class="num">06</span><strong>△ EVENTS</strong><small>NASA 天然事件</small></button>
+      <button class="mode-btn" data-mode="space"><span class="num">07</span><strong>☀ SPACE WX</strong><small>NOAA 太空天氣</small></button>
+      <button class="mode-btn" data-mode="radar"><span class="num">08</span><strong>▦ RADAR</strong><small>全球降雨雷達</small></button>
+      <button class="mode-btn" data-mode="summary"><span class="num">09</span><strong>✦ AI SUMMARY</strong><small>情報摘要</small></button>
+    </div>
+  </section>
+</main>
+
+<div class="focus-overlay" id="focusOverlay" aria-hidden="true">
+  <section class="focus-shell" role="dialog" aria-modal="true" aria-labelledby="focusTitle">
+    <header class="focus-head">
+      <span id="focusTitle">EARTH INTELLIGENCE // FOCUS VIEW</span>
+      <div class="focus-head-actions"><span class="focus-mode" id="focusMode">GLOBAL MODE</span><button class="focus-close" id="focusClose" type="button" aria-label="關閉放大視窗">×</button></div>
+    </header>
+    <div class="focus-main">
+      <div class="focus-earth-host" id="focusEarthHost">
+        <div id="focusRadarMap" class="radar-focus-map"></div>
+        <div class="focus-radar-hud" id="focusRadarHud">
+          <span class="radar-badge">RAINVIEWER // PAST RADAR</span>
+          <button id="focusRadarPrev" type="button" aria-label="上一個雷達影格">◀</button>
+          <input id="focusRadarRange" type="range" min="0" max="0" value="0" step="1" aria-label="Focus 雷達時間軸">
+          <button id="focusRadarNext" type="button" aria-label="下一個雷達影格">▶</button>
+          <span class="focus-radar-time" id="focusRadarTime">--</span>
+          <span class="focus-radar-frame" id="focusRadarFrame">0 / 0</span>
+        </div>
+      </div>
+    </div>
+    <aside class="focus-side">
+      <div class="focus-side-title">[TACTICAL DETAIL PANEL]</div>
+      <div class="focus-target">ACTIVE TARGET<b id="focusTarget">--</b><span id="focusCoords">--</span></div>
+      <div class="focus-event" id="focusEvent">
+        <div class="label">USGS // SEISMIC CONTACT</div>
+        <h3 id="focusQuakePlace">SELECT A SEISMIC MARKER</h3>
+        <div class="focus-event-grid">
+          <div>MAGNITUDE<b id="focusQuakeMag">--</b></div>
+          <div>DEPTH<b id="focusQuakeDepth">--</b></div>
+          <div>AGE<b id="focusQuakeAge">--</b></div>
+          <div>LAYER<b id="focusLayer">USGS M2.5+</b></div>
+        </div>
+        <a id="focusQuakeLink" href="https://earthquake.usgs.gov/" target="_blank" rel="noopener">OPEN USGS EVENT ↗</a>
+      </div>
+      <div class="focus-event focus-nasa-event" id="focusNasaEvent">
+        <div class="label" style="color:var(--violet)">NASA EONET // NATURAL EVENT CONTACT</div>
+        <h3 id="focusNasaTitle">SELECT A NATURAL EVENT MARKER</h3>
+        <div class="focus-event-grid">
+          <div>CATEGORY<b id="focusNasaCategory">--</b></div>
+          <div>DATE<b id="focusNasaDate">--</b></div>
+          <div>MAGNITUDE<b id="focusNasaMagnitude">--</b></div>
+          <div>LAYER<b id="focusNasaLayer">NASA EONET</b></div>
+        </div>
+        <a id="focusNasaLink" href="https://eonet.gsfc.nasa.gov/" target="_blank" rel="noopener">OPEN EONET EVENT ↗</a>
+      </div>
+      <div class="focus-event focus-wx-event" id="focusWxEvent">
+        <div class="label" id="focusWxHead" style="color:var(--cyan)">OPEN-METEO // WEATHER CONTACT</div>
+        <h3 id="focusWxTitle">SELECT A WEATHER NODE</h3>
+        <div class="focus-event-grid">
+          <div><span id="focusWxL1">TEMP</span><b id="focusWxV1">--</b></div>
+          <div><span id="focusWxL2">HUMIDITY</span><b id="focusWxV2">--</b></div>
+          <div><span id="focusWxL3">WIND</span><b id="focusWxV3">--</b></div>
+          <div><span id="focusWxL4">LAYER</span><b id="focusWxV4">OPEN-METEO</b></div>
+        </div>
+      </div>
+      <div class="focus-event focus-space-event" id="focusSpaceEvent">
+        <div class="label" style="color:var(--violet)">NOAA SWPC // SPACE WEATHER CONTACT</div>
+        <h3>EARTH MAGNETOSPHERE // LIVE CONDITIONS</h3>
+        <div class="focus-event-grid">
+          <div>PLANETARY Kp<b id="focusSpaceKp">--</b></div>
+          <div>SOLAR WIND<b id="focusSpaceWind">--</b></div>
+          <div>IMF Bz<b id="focusSpaceBz">--</b></div>
+          <div>GEOMAGNETIC<b id="focusSpaceG">G--</b></div>
+          <div>RADIO BLACKOUT<b id="focusSpaceR">R--</b></div>
+          <div>LATEST X-RAY<b id="focusSpaceXray">--</b></div>
+        </div>
+        <div style="margin-top:7px;color:#7896a2;font-size:.46rem;line-height:1.5" id="focusSpaceStamp">NOAA SWPC operational data</div>
+      </div>
+      <div class="focus-event radar-contact" id="focusRadarContact">
+        <div class="label" style="color:var(--cyan)">RAINVIEWER // RADAR IMAGE LAYER</div>
+        <h3 id="focusRadarTarget">TARGET RADAR // --</h3>
+        <div class="focus-event-grid">
+          <div>FRAME TIME<b id="focusRadarContactTime">--</b></div>
+          <div>FRAME<b id="focusRadarContactFrame">--</b></div>
+          <div>WINDOW<b>PAST 2 HOURS</b></div>
+          <div>COLOR<b>UNIVERSAL BLUE</b></div>
+        </div>
+        <div style="margin-top:7px;color:#7896a2;font-size:.46rem;line-height:1.5">Radar reflectivity imagery by RainViewer. Historical radar frames only; the 2026 free public API does not expose future nowcast frames.</div>
+      </div>
+      <div class="focus-event" id="focusGlobalEvent" style="display:none">
+        <div class="label" style="color:var(--cyan)">GLOBAL // PLANETARY SITUATION OVERVIEW</div>
+        <h3 id="focusGlobalStatus">EARTH STATUS // --</h3>
+        <div class="focus-event-grid">
+          <div>ACTIVE EVENTS<b id="focusGlobalEvents">--</b></div>
+          <div>SIGNIFICANT EVENTS<b id="focusGlobalSigEvents">--</b></div>
+          <div>SEISMIC CONTACTS<b id="focusGlobalQuakes">--</b></div>
+          <div>SPACE WEATHER<b id="focusGlobalSpace">--</b></div>
+        </div>
+        <div id="focusGlobalFreshness" style="margin-top:8px;color:#66838e;font-size:.42rem;line-height:1.55">DATA FRESHNESS // --</div>
+        <div style="margin-top:7px;color:#7896a2;font-size:.45rem;line-height:1.55">SYSTEM FILTER：USGS M4.5+ 與 EONET priority categories 的精簡視圖；不是官方災害分級或警報。</div>
+      </div>
+      <div class="focus-event focus-summary-event" id="focusSummaryEvent">
+        <div class="label" style="color:var(--violet)">PLANETARY INTELLIGENCE BRIEF</div>
+        <h3 id="focusSummaryTarget">ACTIVE TARGET // --</h3>
+        <div id="focusSummaryObserved" style="font-size:.48rem;line-height:1.65;color:#9fb9c3"></div>
+        <div style="margin-top:9px;padding:8px;border:1px solid rgba(255,61,154,.22);background:rgba(255,61,154,.025)">
+          <div style="color:var(--pink);font-size:.45rem;letter-spacing:1px;margin-bottom:5px">AI INTERPRETATION // SYNTHESIS ENGINE V1.1</div>
+          <div id="focusSummaryInterpret" style="font-size:.49rem;line-height:1.65;color:#b7cbd3">--</div>
+        </div>
+        <div id="focusSummaryFreshness" style="margin-top:8px;color:#66838e;font-size:.42rem;line-height:1.55">DATA FRESHNESS // --</div>
+      </div>
+      <div class="focus-hint">拖曳地球可旋轉；滾輪可縮放。GLOBAL Significant Contact 可直接導向既有專用模式；EARTHQUAKES 可短按 USGS 地震光點；EVENTS / STORMS 可短按 NASA EONET 事件光點；SPACE WX 顯示全球地球—太空環境狀態；RADAR 可在 Focus View 操作地圖與歷史時間軸。按 ESC 或右上角 × 返回艦橋總覽。</div>
+    </aside>
+    <footer class="focus-footer"><span>BRIDGE VIEW</span> 總覽與監控　→　<span>FOCUS VIEW</span> 詳細分析與操作</footer>
+  </section>
+</div>
+
+<!-- P7.2 diagnostic UI; independent of Bridge / Focus renderer ownership -->
+<button type="button" class="earth-diag-launch" id="earthDiagLaunch" aria-expanded="false" aria-controls="earthDiagPanel">◉ 3D DIAG</button>
+<div class="earth-diag-panel" id="earthDiagPanel" role="status" aria-live="polite">
+  <h3>EARTH RENDERER // P7.2 DIAGNOSTIC</h3>
+  <div class="diag-note">讀取目前 Three.js / WebGL 狀態，不更動既有情報資料。</div>
+  <pre id="earthDiagOutput">WAITING FOR STATUS...</pre>
+  <button type="button" id="earthDiagRefresh">REFRESH STATUS</button>
+  <button type="button" id="earthDiagReset">RESET CAMERA / SIZE</button>
+  <button type="button" id="earthDiagCopy">COPY REPORT</button>
+  <div class="diag-note" id="earthDiagFeedback">先按 REFRESH STATUS，截圖整個診斷面板。</div>
+</div>
+<div class="footer-credit">Data: NASA EONET · USGS · NOAA SWPC · Open-Meteo · Wikimedia · <a href="https://www.rainviewer.com/" target="_blank" rel="noopener">RainViewer</a></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/tween.js/18.6.4/tween.umd.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script>
+const targets=[
+ {group:"[01] 亞洲精選 (ASIA)",items:[
+  {name:"日本 富士山",sub:"MOUNT FUJI",wiki:"Mount Fuji",lat:35.3606,lon:138.7274,desc:"日本最高峰與代表性火山地貌。"},
+  {name:"台北 101",sub:"TAIPEI 101",wiki:"Taipei 101",lat:25.0330,lon:121.5645,desc:"臺北都會地標與高層建築工程代表。"},
+  {name:"東京晴空塔",sub:"TOKYO SKYTREE",wiki:"Tokyo Skytree",lat:35.7100,lon:139.8107,desc:"東京大型通訊與觀景塔。"},
+  {name:"萬里長城（八達嶺）",sub:"GREAT WALL",wiki:"Badaling",lat:40.4319,lon:116.5704,desc:"中國北方重要歷史防禦工程。"}]},
+ {group:"[02] 非洲大陸 (AFRICA)",items:[
+  {name:"吉薩金字塔群",sub:"GIZA PYRAMIDS",wiki:"Giza pyramid complex",lat:29.9792,lon:31.1342,desc:"古埃及吉薩高原大型墓葬建築群。"},
+  {name:"南非 桌山",sub:"TABLE MOUNTAIN",wiki:"Table Mountain",lat:-33.9628,lon:18.4098,desc:"開普敦代表性自然地標。"},
+  {name:"維多利亞瀑布",sub:"VICTORIA FALLS",wiki:"Victoria Falls",lat:-17.9243,lon:25.8572,desc:"贊比西河大型瀑布景觀。"}]},
+ {group:"[03] 歐洲大陸 (EUROPE)",items:[
+  {name:"巴黎 艾菲爾鐵塔",sub:"EIFFEL TOWER",wiki:"Eiffel Tower",lat:48.8584,lon:2.2945,desc:"巴黎代表性鐵構建築。"},
+  {name:"羅馬競技場",sub:"COLOSSEUM",wiki:"Colosseum",lat:41.8902,lon:12.4922,desc:"古羅馬大型圓形競技場。"}]},
+ {group:"[04] 美洲與馬雅 (AMERICA & MAYA)",items:[
+  {name:"墨西哥 奇琴伊察",sub:"CHICHEN ITZA",wiki:"Chichen Itza",lat:20.6843,lon:-88.5678,desc:"馬雅文明重要城市遺址。"},
+  {name:"瓜地馬拉 蒂卡爾",sub:"TIKAL RUINS",wiki:"Tikal",lat:17.2220,lon:-89.6237,desc:"馬雅古典期大型城市遺址。"},
+  {name:"紐約 自由女神像",sub:"STATUE OF LIBERTY",wiki:"Statue of Liberty",lat:40.6892,lon:-74.0445,desc:"紐約港代表性地標。"},
+  {name:"秘魯 馬丘比丘",sub:"MACHU PICCHU",wiki:"Machu Picchu",lat:-13.1631,lon:-72.5450,desc:"安地斯山區重要印加遺址。"}]},
+ {group:"[05] 極地科考站 (POLAR STATIONS)",items:[
+  {name:"南極 麥克默多站",sub:"MCMURDO STATION",wiki:"McMurdo Station",lat:-77.8419,lon:166.6863,desc:"南極大型科學研究與後勤基地。"},
+  {name:"南極 東方站",sub:"VOSTOK STATION",wiki:"Vostok Station",lat:-78.4645,lon:106.8340,desc:"南極內陸研究站。"}]}
+];
+const flatTargets=targets.flatMap(g=>g.items);
+let currentTarget=flatTargets[1], currentMode='global';
+let weatherCache=null, eventsCache=null, quakesCache=null, spaceCache=null, targetAirCache=null;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[m]));
+function fmtCoord(lat,lon){return `${Math.abs(lat).toFixed(2)}° ${lat>=0?'N':'S'}, ${Math.abs(lon).toFixed(2)}° ${lon>=0?'E':'W'}`}
+function fmtTime(d=new Date()){return new Intl.DateTimeFormat('zh-TW',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(d)}
+setInterval(()=>{$('utcClock').textContent='UTC '+new Date().toISOString().slice(11,19)},1000);
+
+// ---------- THREE.JS EARTH ----------
+const container=$('earth-box');
+const scene=new THREE.Scene();
+const camera=new THREE.PerspectiveCamera(42,1,.1,1000); camera.position.set(0,0,22);
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true}); renderer.setPixelRatio(Math.min(devicePixelRatio,2)); container.appendChild(renderer.domElement);
+const controls=new THREE.OrbitControls(camera,renderer.domElement); controls.enableDamping=true; controls.enablePan=false; controls.minDistance=13; controls.maxDistance=30;
+scene.add(new THREE.AmbientLight(0xffffff,1.15)); const dl=new THREE.DirectionalLight(0x9fefff,1);dl.position.set(8,5,12);scene.add(dl);
+const R=5;
+// Exclude the source JPG's outer columns from the sphere's UV range and repeat
+// horizontally so any light border cannot become a
+// bright pole-to-pole stripe when the 0/360-degree join faces the camera.
+const earthMap=new THREE.TextureLoader().load('https://upload.wikimedia.org/wikipedia/commons/8/83/Equirectangular_projection_SW.jpg',tex=>{
+  const width=tex.image?.naturalWidth||tex.image?.width||2058;
+  const trim=Math.min(24,Math.floor(width*.012));
+  tex.wrapS=THREE.RepeatWrapping;
+  tex.offset.x=trim/width;
+  tex.repeat.x=1-2*trim/width;
+  tex.needsUpdate=true;
+});
+const earth=new THREE.Mesh(new THREE.SphereGeometry(R,64,64),new THREE.MeshStandardMaterial({map:earthMap,roughness:.55})); earth.rotation.y=-Math.PI/2.2;scene.add(earth);
+scene.add(new THREE.Mesh(new THREE.SphereGeometry(R*1.035,64,64),new THREE.MeshBasicMaterial({color:0x00dfff,transparent:true,opacity:.05,side:THREE.BackSide})));
+function orbitRing(rad,rx,ry){const m=new THREE.Mesh(new THREE.TorusGeometry(rad,.012,8,128),new THREE.MeshBasicMaterial({color:0x35f2ff,transparent:true,opacity:.18}));m.rotation.x=rx;m.rotation.y=ry;scene.add(m);return m}
+const orbit1=orbitRing(6.1,Math.PI/2.2,.2),orbit2=orbitRing(6.5,Math.PI/2.8,1.1);
+function latLonVec(lat,lon,r){const phi=(90-lat)*Math.PI/180,theta=(lon+180)*Math.PI/180;return new THREE.Vector3(-(r*Math.sin(phi)*Math.cos(theta)),r*Math.cos(phi),r*Math.sin(phi)*Math.sin(theta))}
+const targetMeshes=[];
+flatTargets.forEach(t=>{const p=latLonVec(t.lat,t.lon,R+.03);const dot=new THREE.Mesh(new THREE.SphereGeometry(.065,16,16),new THREE.MeshBasicMaterial({color:0x35f2ff}));dot.position.copy(p);earth.add(dot);const ring=new THREE.Mesh(new THREE.RingGeometry(.10,.19,32),new THREE.MeshBasicMaterial({color:0xff3d9a,side:THREE.DoubleSide,transparent:true,opacity:.95}));ring.position.copy(p.clone().multiplyScalar(1.012));ring.lookAt(p.clone().multiplyScalar(2));ring.visible=false;earth.add(ring);targetMeshes.push({dot,ring})});
+// Live USGS earthquake markers are kept separate from landmark markers.
+const quakeGroup=new THREE.Group(); quakeGroup.name='USGS_QUAKE_LAYER'; earth.add(quakeGroup);
+let quakeMeshes=[],selectedQuakeMesh=null;
+const quakeSelectionRing=new THREE.Mesh(new THREE.RingGeometry(.14,.24,36),new THREE.MeshBasicMaterial({color:0xff3b67,side:THREE.DoubleSide,transparent:true,opacity:.95}));
+quakeSelectionRing.visible=false;earth.add(quakeSelectionRing);
+function quakeColor(mag){return mag>=6?0xff3b67:mag>=5?0xff3d9a:mag>=4?0xffe56b:0x35f2ff}
+function clearQuakeLayer(){while(quakeGroup.children.length){const o=quakeGroup.children.pop();o.geometry?.dispose?.();o.material?.dispose?.()}quakeMeshes=[];selectedQuakeMesh=null;quakeSelectionRing.visible=false;$('quakeIntel')?.classList.remove('show')}
+function buildQuakeLayer(data){clearQuakeLayer();const features=(data.features||[]).filter(f=>f.geometry?.type==='Point'&&Array.isArray(f.geometry.coordinates));features.slice(0,180).forEach(f=>{const [lon,lat,depth=0]=f.geometry.coordinates;const mag=Number(f.properties?.mag)||0;const size=Math.min(.18,.055+Math.max(0,mag-2.5)*.027);const p=latLonVec(lat,lon,R+.10);const mesh=new THREE.Mesh(new THREE.SphereGeometry(size,12,12),new THREE.MeshBasicMaterial({color:quakeColor(mag),transparent:true,opacity:.96}));mesh.position.copy(p);mesh.userData={quake:f,baseScale:1};quakeGroup.add(mesh);quakeMeshes.push(mesh)});return quakeMeshes.length}
+function ageText(ms){const mins=Math.max(0,Math.floor((Date.now()-ms)/60000));if(mins<60)return mins+' min';const hrs=Math.floor(mins/60);if(hrs<24)return hrs+' hr '+(mins%60)+' min';return Math.floor(hrs/24)+' d'}
+function showQuakeIntel(mesh){if(!mesh?.userData?.quake)return;selectedQuakeMesh=mesh;quakeMeshes.forEach(m=>m.scale.setScalar(1));mesh.scale.setScalar(1.65);const f=mesh.userData.quake,p=f.properties||{},c=f.geometry.coordinates||[];quakeSelectionRing.position.copy(mesh.position.clone().multiplyScalar(1.006));quakeSelectionRing.lookAt(mesh.position.clone().multiplyScalar(2));quakeSelectionRing.visible=true;const mag='M'+(Number(p.mag)||0).toFixed(1),depth=(Number(c[2])||0).toFixed(1)+' km',age=ageText(p.time),place=p.place||'Unknown region',url=p.url||'https://earthquake.usgs.gov/';$('quakePlace').textContent=place;$('quakeMag').textContent=mag;$('quakeDepth').textContent=depth;$('quakeAge').textContent=age;$('quakeLink').href=url;$('focusQuakePlace').textContent=place;$('focusQuakeMag').textContent=mag;$('focusQuakeDepth').textContent=depth;$('focusQuakeAge').textContent=age;$('focusQuakeLink').href=url;$('quakeIntel').classList.add('show');document.querySelectorAll('.quake-list-item').forEach(el=>el.classList.toggle('active',el.dataset.qid===f.id));$('rightDesc').innerHTML=`<span style="color:var(--red)">USGS SEISMIC CONTACT</span><br><b>${mag}</b> · ${esc(place)}<br>深度 ${depth} · ${esc(age)} ago`; }
+function hideQuakeIntel(){$('quakeIntel')?.classList.remove('show');if(selectedQuakeMesh)selectedQuakeMesh.scale.setScalar(1);selectedQuakeMesh=null;quakeSelectionRing.visible=false;document.querySelectorAll('.quake-list-item').forEach(el=>el.classList.remove('active'));$('focusQuakePlace').textContent='SELECT A SEISMIC MARKER';$('focusQuakeMag').textContent='--';$('focusQuakeDepth').textContent='--';$('focusQuakeAge').textContent='--';$('focusQuakeLink').href='https://earthquake.usgs.gov/'}
+
+
+// ---------- V3.3 PHASE 7: GLOBAL SIGNIFICANT CONTACT LAYER ----------
+const globalGroup=new THREE.Group(); globalGroup.name='GLOBAL_SIGNIFICANT_CONTACTS'; earth.add(globalGroup);
+let globalMeshes=[],globalSituation=null;
+
+function clearGlobalLayer(){
+  while(globalGroup.children.length){
+    const o=globalGroup.children.pop();o.geometry?.dispose?.();o.material?.dispose?.();
+  }
+  globalMeshes=[];globalSituation=null;
+}
+function addGlobalContact(lat,lon,color,size,data){
+  const p=latLonVec(lat,lon,R+.145);
+  const mesh=new THREE.Mesh(
+    new THREE.SphereGeometry(size,14,14),
+    new THREE.MeshBasicMaterial({color,transparent:true,opacity:.96})
+  );
+  mesh.position.copy(p);mesh.userData={globalContact:data};
+  globalGroup.add(mesh);globalMeshes.push(mesh);
+}
+function globalEventPriority(ev){
+  const id=eventCategoryId(ev).toLowerCase();
+  if(id.includes('severestorm'))return 5;
+  if(id.includes('volcano'))return 4;
+  if(id.includes('wildfire'))return 3;
+  if(id.includes('flood'))return 2;
+  if(id.includes('drought'))return 1;
+  return 0;
+}
+function latestEonetDate(events){
+  let latest=null;
+  for(const ev of events||[]){
+    const d=eventPoint(ev)?.geometry?.date;
+    const ms=d?Date.parse(d):NaN;
+    if(Number.isFinite(ms)&&(!latest||ms>latest))latest=ms;
+  }
+  return latest?new Date(latest):null;
+}
+function globalFreshnessText(q,e,sp,radar){
+  const parts=[];
+  const qd=Number(q?.metadata?.generated);if(Number.isFinite(qd))parts.push('USGS '+fmtTime(new Date(qd)));
+  const ed=latestEonetDate(e?.events);if(ed)parts.push('EONET '+fmtTime(ed));
+  if(sp?.k?.time)parts.push('SWPC '+sp.k.time);
+  if(radar)parts.push('RADAR '+radarLatestText(radar));
+  return parts.join(' // ')||'SOURCE TIMESTAMPS UNAVAILABLE';
+}
+function globalEarthStatus(maxMag,kp,unavailable){
+  if(unavailable>=2)return 'DATA DEGRADED';
+  if((Number.isFinite(maxMag)&&maxMag>=6)||(Number.isFinite(kp)&&kp>=5))return 'ELEVATED ACTIVITY';
+  return 'ACTIVE MONITORING';
+}
+function buildGlobalMarkers(sigQuakes,sigEvents){
+  clearGlobalLayer();
+  sigQuakes.slice(0,10).forEach(f=>{
+    const c=f.geometry?.coordinates;if(!Array.isArray(c))return;
+    const mag=Number(f.properties?.mag)||0;
+    addGlobalContact(Number(c[1]),Number(c[0]),quakeColor(mag),Math.min(.16,.075+(mag-4.5)*.025),{
+      route:'quakes',id:f.id,label:`M${mag.toFixed(1)} · ${f.properties?.place||'Unknown region'}`
+    });
+  });
+  sigEvents.slice(0,10).forEach(ev=>{
+    const p=eventPoint(ev);if(!p)return;
+    addGlobalContact(p.lat,p.lon,eventColor(ev),.105,{
+      route:'events',id:ev.id,label:ev.title||'NASA EONET event'
+    });
+  });
+  return globalMeshes.length;
+}
+async function routeGlobalContact(contact){
+  if(!contact?.route)return;
+  const task=renderMode(contact.route), ticket=modeRevision;
+  await task;
+  if(ticket!==modeRevision||currentMode!==contact.route)return;
+  if(contact.route==='quakes'){
+    const m=quakeMeshes.find(x=>x.userData?.quake?.id===contact.id);
+    if(m)showQuakeIntel(m);
+  }else if(contact.route==='events'){
+    const m=eonetMeshes.find(x=>x.userData?.eonet?.id===contact.id);
+    if(m)showEonetIntel(m);
+  }
+}
+function globalContactButton(src,label,route,id,accent=''){
+  return `<button class="global-contact-btn" data-global-route="${esc(route)}" data-global-id="${esc(id)}"><span class="src" style="${accent}">${esc(src)}</span><span>${esc(label)}</span><span class="route">OPEN ${esc(route.toUpperCase())} →</span></button>`;
+}
+function bindGlobalContactButtons(){
+  document.querySelectorAll('.global-contact-btn').forEach(btn=>btn.addEventListener('click',()=>{
+    routeGlobalContact({route:btn.dataset.globalRoute,id:btn.dataset.globalId});
+  }));
+}
+
+// ---------- V3.3 PHASE 2: NASA EONET 3D EVENT LAYER ----------
+const eonetGroup=new THREE.Group(); eonetGroup.name='NASA_EONET_LAYER'; earth.add(eonetGroup);
+let eonetMeshes=[],eonetHitMeshes=[],selectedEonetMesh=null;
+const eonetSelectionRing=new THREE.Mesh(
+  new THREE.RingGeometry(.15,.27,36),
+  new THREE.MeshBasicMaterial({color:0x8b5cff,side:THREE.DoubleSide,transparent:true,opacity:.98})
+);
+eonetSelectionRing.visible=false; earth.add(eonetSelectionRing);
+
+function eventCategoryId(ev){return String(ev?.categories?.[0]?.id||'other')}
+function eventCategoryTitle(ev){return ev?.categories?.[0]?.title||'Other'}
+function eventColor(ev){
+  const id=eventCategoryId(ev).toLowerCase();
+  if(id.includes('severestorm'))return 0xff3d9a;
+  if(id.includes('wildfire'))return 0xff9f43;
+  if(id.includes('volcano'))return 0xff3b67;
+  if(id.includes('flood')||id.includes('ice'))return 0x35f2ff;
+  if(id.includes('drought'))return 0x50ffb1;
+  return 0x8b5cff;
+}
+function eventPoint(ev){
+  const g=(ev?.geometry||[]).at(-1);
+  if(!g)return null;
+  if(g.type==='Point'&&Array.isArray(g.coordinates)){
+    const [lon,lat]=g.coordinates;
+    if(Number.isFinite(Number(lat))&&Number.isFinite(Number(lon)))return {lat:Number(lat),lon:Number(lon),geometry:g};
+  }
+  if(g.type==='Polygon'&&Array.isArray(g.coordinates?.[0])){
+    const ring=g.coordinates[0].filter(p=>Array.isArray(p)&&p.length>=2);
+    if(!ring.length)return null;
+    let lon=0,lat=0,n=0;
+    ring.forEach(p=>{if(Number.isFinite(Number(p[0]))&&Number.isFinite(Number(p[1]))){lon+=Number(p[0]);lat+=Number(p[1]);n++}});
+    if(n)return {lat:lat/n,lon:lon/n,geometry:g};
+  }
+  return null;
+}
+function clearEonetLayer(){
+  while(eonetGroup.children.length){
+    const o=eonetGroup.children.pop(); o.geometry?.dispose?.(); o.material?.dispose?.();
+  }
+  eonetMeshes=[];eonetHitMeshes=[];selectedEonetMesh=null;eonetSelectionRing.visible=false;
+  $('eventIntel')?.classList.remove('show');$('focusNasaEvent')?.classList.remove('show');
+}
+function buildEonetLayer(data){
+  clearEonetLayer();
+  (data?.events||[]).slice(0,120).forEach(ev=>{
+    const point=eventPoint(ev); if(!point)return;
+    const p=latLonVec(point.lat,point.lon,R+.13);
+    const mesh=new THREE.Mesh(
+      new THREE.SphereGeometry(.105,14,14),
+      new THREE.MeshBasicMaterial({color:eventColor(ev),transparent:true,opacity:.98})
+    );
+    mesh.position.copy(p);mesh.userData={eonet:ev,point,baseScale:1};
+
+    // Phase 2.1: invisible hit sphere is ~2.8x larger than the visible marker.
+    // It remains fully transparent, so the HUD appearance does not change.
+    const hit=new THREE.Mesh(
+      new THREE.SphereGeometry(.295,12,12),
+      new THREE.MeshBasicMaterial({
+        color:0xffffff,
+        transparent:true,
+        opacity:0,
+        depthWrite:false,
+        depthTest:false
+      })
+    );
+    hit.position.copy(p);
+    hit.userData={eonet:ev,point,visual:mesh,isEonetHitTarget:true};
+
+    eonetGroup.add(mesh);
+    eonetGroup.add(hit);
+    eonetMeshes.push(mesh);
+    eonetHitMeshes.push(hit);
+  });
+  return eonetMeshes.length;
+}
+function eonetEventUrl(ev){
+  const source=(ev?.sources||[]).find(s=>s?.url)?.url;
+  return source||ev?.link||'https://eonet.gsfc.nasa.gov/';
+}
+function eonetMagnitude(ev,geometry){
+  const v=geometry?.magnitudeValue;
+  const u=geometry?.magnitudeUnit||'';
+  return v==null?'N/A':`${v}${u?' '+u:''}`;
+}
+function showEonetIntel(mesh){
+  if(!mesh?.userData?.eonet)return;
+  const visual=mesh.userData.visual||mesh;
+  selectedEonetMesh=visual;
+  eonetMeshes.forEach(m=>m.scale.setScalar(1));
+  visual.scale.setScalar(1.75);
+
+  const ev=mesh.userData.eonet,g=mesh.userData.point.geometry||{},cat=eventCategoryTitle(ev);
+  const date=(g.date||'').slice(0,10)||'OPEN',mag=eonetMagnitude(ev,g),url=eonetEventUrl(ev);
+
+  // Bridge contact panel first: even if an optional visual effect fails,
+  // the selected NASA event information must remain visible.
+  $('eventTitle').textContent=ev.title||'Natural event';
+  $('eventCategory').textContent=cat;
+  $('eventDate').textContent=date;
+  $('eventMagnitude').textContent=mag;
+  $('eventLink').href=url;
+  $('eventIntel').classList.add('show');
+  $('rightDesc').innerHTML=`<span style="color:var(--violet)">NASA EONET EVENT CONTACT</span><br><b>${esc(cat)}</b> · ${esc(ev.title||'Natural event')}<br>${esc(date)} · ${esc(mag)}`;
+
+  // Focus View contact panel.
+  $('focusNasaTitle').textContent=ev.title||'Natural event';
+  $('focusNasaCategory').textContent=cat;
+  $('focusNasaDate').textContent=date;
+  $('focusNasaMagnitude').textContent=mag;
+  $('focusNasaLink').href=url;
+  $('focusNasaEvent').classList.add('show');
+
+  // Selection visual is deliberately last so it can never block the data panel.
+  try{
+    eonetSelectionRing.material.color.setHex(eventColor(ev));
+    eonetSelectionRing.position.copy(visual.position.clone().multiplyScalar(1.006));
+    eonetSelectionRing.lookAt(visual.position.clone().multiplyScalar(2));
+    eonetSelectionRing.visible=true;
+  }catch(err){console.warn('EONET selection ring visual skipped:',err)}
+
+  document.querySelectorAll('.event-list-item').forEach(el=>el.classList.toggle('active',el.dataset.eid===ev.id));
+}
+function hideEonetIntel(){
+  $('eventIntel')?.classList.remove('show');$('focusNasaEvent')?.classList.remove('show');
+  if(selectedEonetMesh)selectedEonetMesh.scale.setScalar(1);selectedEonetMesh=null;eonetSelectionRing.visible=false;
+  document.querySelectorAll('.event-list-item').forEach(el=>el.classList.remove('active'));
+}
+
+
+
+// ---------- V3.3 PHASE 3: WEATHER + ATMOSPHERE 3D INTELLIGENCE ----------
+const wxGroup=new THREE.Group(); wxGroup.name='OPEN_METEO_INTELLIGENCE_LAYER'; earth.add(wxGroup);
+let wxMeshes=[],selectedWxMesh=null,weatherGridCache=null,airGridCache=null;
+
+const wxSelectionRing=new THREE.Mesh(
+  new THREE.RingGeometry(.14,.25,36),
+  new THREE.MeshBasicMaterial({color:0x35f2ff,side:THREE.DoubleSide,transparent:true,opacity:.98})
+);
+wxSelectionRing.visible=false; earth.add(wxSelectionRing);
+
+// A deliberately sparse global sampling network for a readable prototype.
+// One batched API request is used per layer; these are model sample nodes, not physical stations.
+const planetarySampleNodes=[
+ {name:'Taipei',lat:25.03,lon:121.56},{name:'Tokyo',lat:35.68,lon:139.76},
+ {name:'Singapore',lat:1.29,lon:103.85},{name:'Delhi',lat:28.61,lon:77.21},
+ {name:'Dubai',lat:25.20,lon:55.27},{name:'Cairo',lat:30.04,lon:31.24},
+ {name:'Nairobi',lat:-1.29,lon:36.82},{name:'Cape Town',lat:-33.92,lon:18.42},
+ {name:'London',lat:51.51,lon:-0.13},{name:'Reykjavik',lat:64.15,lon:-21.94},
+ {name:'New York',lat:40.71,lon:-74.01},{name:'Miami',lat:25.76,lon:-80.19},
+ {name:'Mexico City',lat:19.43,lon:-99.13},{name:'Los Angeles',lat:34.05,lon:-118.24},
+ {name:'Vancouver',lat:49.28,lon:-123.12},{name:'Honolulu',lat:21.31,lon:-157.86},
+ {name:'São Paulo',lat:-23.55,lon:-46.63},{name:'Buenos Aires',lat:-34.60,lon:-58.38},
+ {name:'Sydney',lat:-33.87,lon:151.21},{name:'Auckland',lat:-36.85,lon:174.76}
+];
+
+function tempColor(t){
+  t=Number(t); if(t<8)return 0x35f2ff;if(t<22)return 0x50ffb1;if(t<32)return 0xffd166;return 0xff3d9a;
+}
+function aqiColor(a){
+  a=Number(a);if(a<=50)return 0x50ffb1;if(a<=100)return 0xffd166;if(a<=150)return 0xff9f43;return 0xff3d9a;
+}
+function clearWxLayer(){
+  while(wxGroup.children.length){
+    const o=wxGroup.children.pop();o.geometry?.dispose?.();o.material?.dispose?.();
+  }
+  wxMeshes=[];selectedWxMesh=null;wxSelectionRing.visible=false;
+  $('wxIntel')?.classList.remove('show');$('focusWxEvent')?.classList.remove('show');
+}
+function normalizeMultiResponse(d){return Array.isArray(d)?d:[d]}
+async function getGlobalWeatherGrid(){
+  if(weatherGridCache)return weatherGridCache;
+  const lat=planetarySampleNodes.map(n=>n.lat).join(','),lon=planetarySampleNodes.map(n=>n.lon).join(',');
+  const p=new URLSearchParams({
+    latitude:lat,longitude:lon,
+    current:'temperature_2m,relative_humidity_2m,precipitation,weather_code,cloud_cover,surface_pressure,wind_speed_10m,wind_direction_10m',
+    timezone:'GMT'
+  });
+  const r=await fetch('https://api.open-meteo.com/v1/forecast?'+p);
+  if(!r.ok)throw new Error('Open-Meteo global weather '+r.status);
+  weatherGridCache=normalizeMultiResponse(await r.json());
+  return weatherGridCache;
+}
+async function getGlobalAirGrid(){
+  if(airGridCache)return airGridCache;
+  const lat=planetarySampleNodes.map(n=>n.lat).join(','),lon=planetarySampleNodes.map(n=>n.lon).join(',');
+  const p=new URLSearchParams({
+    latitude:lat,longitude:lon,
+    current:'us_aqi,pm2_5,pm10,ozone,aerosol_optical_depth,dust,uv_index',
+    timezone:'GMT'
+  });
+  const r=await fetch('https://air-quality-api.open-meteo.com/v1/air-quality?'+p);
+  if(!r.ok)throw new Error('Open-Meteo air quality '+r.status);
+  airGridCache=normalizeMultiResponse(await r.json());
+  return airGridCache;
+}
+function buildWxLayer(rows,kind){
+  clearWxLayer();
+  rows.forEach((row,i)=>{
+    const node=planetarySampleNodes[i];if(!node||!row?.current)return;
+    const c=row.current;
+    const value=kind==='weather'?c.temperature_2m:c.us_aqi;
+    if(value==null)return;
+    const p=latLonVec(node.lat,node.lon,R+.14);
+    const color=kind==='weather'?tempColor(value):aqiColor(value);
+    const mesh=new THREE.Mesh(
+      new THREE.SphereGeometry(.105,14,14),
+      new THREE.MeshBasicMaterial({color,transparent:true,opacity:.98})
+    );
+    mesh.position.copy(p);mesh.userData={wx:true,kind,node,row};
+    wxGroup.add(mesh);wxMeshes.push(mesh);
+  });
+  return wxMeshes.length;
+}
+function showWxIntel(mesh){
+  if(!mesh?.userData?.wx)return;
+  const {kind,node,row}=mesh.userData,c=row.current||{},u=row.current_units||{};
+  selectedWxMesh=mesh;wxMeshes.forEach(m=>m.scale.setScalar(1));mesh.scale.setScalar(1.7);
+  const atmo=kind==='atmosphere';
+  $('wxIntel').classList.toggle('atmo',atmo);
+  $('wxIntelHead').textContent=atmo?'OPEN-METEO / CAMS // ATMOSPHERE CONTACT':'OPEN-METEO // WEATHER CONTACT';
+  $('wxIntelTitle').textContent=node.name+' // '+fmtCoord(node.lat,node.lon);
+
+  const vals=atmo
+   ? [['US AQI',c.us_aqi??'--'],['PM2.5',(c.pm2_5??'--')+' '+(u.pm2_5||'μg/m³')],['PM10',(c.pm10??'--')+' '+(u.pm10||'μg/m³')],['OZONE',(c.ozone??'--')+' '+(u.ozone||'μg/m³')],['AEROSOL',c.aerosol_optical_depth??'--'],['SOURCE','OPEN-METEO / CAMS']]
+   : [['TEMP',(c.temperature_2m??'--')+(u.temperature_2m||'°C')],['HUMIDITY',(c.relative_humidity_2m??'--')+(u.relative_humidity_2m||'%')],['WIND',(c.wind_speed_10m??'--')+' '+(u.wind_speed_10m||'km/h')],['CLOUD',(c.cloud_cover??'--')+(u.cloud_cover||'%')],['PRESSURE',(c.surface_pressure??'--')+' '+(u.surface_pressure||'hPa')],['SOURCE','OPEN-METEO']];
+  for(let i=0;i<6;i++){ $('wxL'+(i+1)).textContent=vals[i][0];$('wxV'+(i+1)).textContent=vals[i][1] }
+
+  $('focusWxHead').textContent=atmo?'OPEN-METEO / CAMS // ATMOSPHERE CONTACT':'OPEN-METEO // WEATHER CONTACT';
+  $('focusWxHead').style.color=atmo?'var(--green)':'var(--cyan)';
+  $('focusWxTitle').textContent=node.name+' // '+fmtCoord(node.lat,node.lon);
+  const fv=atmo
+    ? [['US AQI',c.us_aqi??'--'],['PM2.5',(c.pm2_5??'--')+' '+(u.pm2_5||'μg/m³')],['OZONE',(c.ozone??'--')+' '+(u.ozone||'μg/m³')],['LAYER','AIR QUALITY']]
+    : [['TEMP',(c.temperature_2m??'--')+(u.temperature_2m||'°C')],['HUMIDITY',(c.relative_humidity_2m??'--')+(u.relative_humidity_2m||'%')],['WIND',(c.wind_speed_10m??'--')+' '+(u.wind_speed_10m||'km/h')],['LAYER','WEATHER']];
+  for(let i=0;i<4;i++){ $('focusWxL'+(i+1)).textContent=fv[i][0];$('focusWxV'+(i+1)).textContent=fv[i][1] }
+  $('focusWxEvent').classList.add('show');
+
+  wxSelectionRing.material.color.setHex(kind==='weather'?tempColor(c.temperature_2m):aqiColor(c.us_aqi));
+  wxSelectionRing.position.copy(mesh.position.clone().multiplyScalar(1.006));
+  wxSelectionRing.lookAt(mesh.position.clone().multiplyScalar(2));wxSelectionRing.visible=true;
+  $('wxIntel').classList.add('show');
+
+  $('rightDesc').innerHTML=atmo
+   ? `<span style="color:var(--green)">ATMOSPHERE CONTACT</span><br><b>${esc(node.name)}</b> · US AQI ${esc(c.us_aqi??'--')} · PM2.5 ${esc(c.pm2_5??'--')} ${esc(u.pm2_5||'μg/m³')}<br>Model data: Open-Meteo Air Quality / CAMS.`
+   : `<span style="color:var(--cyan)">WEATHER CONTACT</span><br><b>${esc(node.name)}</b> · ${esc(wmo(c.weather_code))} · ${esc(c.temperature_2m??'--')}°C<br>Wind ${esc(c.wind_speed_10m??'--')} ${esc(u.wind_speed_10m||'km/h')} · Cloud ${esc(c.cloud_cover??'--')}%.`;
+}
+function hideWxIntel(){
+  $('wxIntel')?.classList.remove('show');$('focusWxEvent')?.classList.remove('show');
+  if(selectedWxMesh)selectedWxMesh.scale.setScalar(1);selectedWxMesh=null;wxSelectionRing.visible=false;
+}
+
+
+// ---------- V3.3 PHASE 4: NOAA SWPC SPACE WEATHER INTELLIGENCE ----------
+const spaceWxGroup=new THREE.Group();spaceWxGroup.name='NOAA_SWPC_SPACE_WEATHER_LAYER';earth.add(spaceWxGroup);
+let spaceWxActive=false;
+
+function clearSpaceWxLayer(){
+  while(spaceWxGroup.children.length){
+    const o=spaceWxGroup.children.pop();
+    o.geometry?.dispose?.();o.material?.dispose?.();
+  }
+  spaceWxActive=false;
+  $('spaceIntel')?.classList.remove('show');
+  $('focusSpaceEvent')?.classList.remove('show');
+}
+function buildSpaceWxLayer(kp=0,bz=0){
+  clearSpaceWxLayer();
+  const disturbance=Math.min(1,Math.max(0,Number(kp||0)/9));
+  const bzNum=Number(bz||0);
+  const ringColors=[0x35f2ff,0x8b5cff,bzNum<0?0xff3d9a:0x35f2ff];
+
+  [5.55,5.82,6.10].forEach((radius,i)=>{
+    const torus=new THREE.Mesh(
+      new THREE.TorusGeometry(radius,.022+i*.006,8,128),
+      new THREE.MeshBasicMaterial({color:ringColors[i],transparent:true,opacity:.28+i*.08,depthWrite:false})
+    );
+    torus.rotation.x=Math.PI/2+(i-1)*.22;
+    torus.rotation.y=(i-1)*.28;
+    spaceWxGroup.add(torus);
+  });
+
+  // A translucent shell communicates that this layer is global rather than a local ground node.
+  const shell=new THREE.Mesh(
+    new THREE.SphereGeometry(R+.34,40,28),
+    new THREE.MeshBasicMaterial({
+      color:disturbance>.55?0xff3d9a:0x35f2ff,
+      transparent:true,opacity:.025+disturbance*.025,
+      wireframe:true,depthWrite:false
+    })
+  );
+  spaceWxGroup.add(shell);
+
+  // Solar-wind stream traces: schematic, not a geographic vector map.
+  for(let i=-2;i<=2;i++){
+    const pts=[
+      new THREE.Vector3(8.4,i*.72,-1.5+i*.08),
+      new THREE.Vector3(7.2,i*.62,-1.0),
+      new THREE.Vector3(6.25,i*.48,-.55)
+    ];
+    const geo=new THREE.BufferGeometry().setFromPoints(pts);
+    const line=new THREE.Line(
+      geo,
+      new THREE.LineBasicMaterial({color:0x8b5cff,transparent:true,opacity:.22,depthWrite:false})
+    );
+    spaceWxGroup.add(line);
+  }
+  spaceWxActive=true;
+}
+function swpcLatestKp(rows){
+  if(!Array.isArray(rows)||!rows.length)return {kp:'--',time:'--',prev:'--'};
+  const data=Array.isArray(rows[0])&&String(rows[0][0]).toLowerCase().includes('time')?rows.slice(1):rows;
+  const last=data.at(-1),prev=data.at(-2);
+  const value=r=>Array.isArray(r)?r[1]:(r?.Kp??r?.kp??'--');
+  const time=r=>Array.isArray(r)?r[0]:(r?.time_tag??r?.TimeStamp??'--');
+  return {kp:value(last),time:time(last),prev:value(prev)};
+}
+function swpcWind(obj){
+  if(!obj)return {speed:'--',time:'--'};
+  if(Array.isArray(obj)){
+    if(Array.isArray(obj[0])){
+      const hdr=obj[0],row=obj.at(-1)||[];
+      const si=hdr.findIndex(x=>String(x).toLowerCase().includes('speed'));
+      return {speed:si>=0?row[si]:'--',time:row[0]||'--'};
+    }
+    obj=obj.at(-1)||{};
+  }
+  return {speed:obj.WindSpeed??obj.wind_speed??obj.proton_speed??obj.speed??'--',time:obj.TimeStamp??obj.time_tag??'--'};
+}
+function swpcMag(obj){
+  if(!obj)return {bt:'--',bz:'--',time:'--'};
+  if(Array.isArray(obj))obj=obj.at(-1)||{};
+  return {bt:obj.Bt??obj.bt??obj.total_field??'--',bz:obj.Bz??obj.bz_gsm??obj.bz??'--',time:obj.TimeStamp??obj.time_tag??'--'};
+}
+function swpcScales(obj){
+  const now=obj?.['0']||obj?.[0]||{};
+  const past=obj?.['-1']||{};
+  const val=(key)=>now?.[key]?.Scale??past?.[key]?.Scale??'0';
+  const txt=(key)=>now?.[key]?.Text??past?.[key]?.Text??'none';
+  return {G:val('G'),R:val('R'),S:val('S'),gText:txt('G'),rText:txt('R'),sText:txt('S'),time:(now.DateStamp&&now.TimeStamp)?`${now.DateStamp} ${now.TimeStamp} UTC`:'--'};
+}
+function swpcXray(obj){
+  const row=Array.isArray(obj)?(obj.at(-1)||{}):(obj||{});
+  return {
+    cls:row.max_class??row.class??row.flare_class??row.current_class??'--',
+    time:row.max_time??row.time_tag??row.begin_time??'--'
+  };
+}
+function showSpaceIntel(d){
+  const k=swpcLatestKp(d.kp),w=swpcWind(d.wind),m=swpcMag(d.mag),s=swpcScales(d.scales),x=swpcXray(d.xray);
+  buildSpaceWxLayer(k.kp,m.bz);
+
+  $('spaceKp').textContent=k.kp;
+  $('spaceWind').textContent=(w.speed==='--'?'--':w.speed+' km/s');
+  $('spaceBz').textContent=(m.bz==='--'?'--':m.bz+' nT');
+  $('spaceG').textContent='G'+s.G+' · '+String(s.gText).toUpperCase();
+  $('spaceR').textContent='R'+s.R+' · '+String(s.rText).toUpperCase();
+  $('spaceXray').textContent=x.cls;
+  $('spaceStamp').textContent=`Kp ${k.time} // Solar wind ${w.time} // NOAA scales ${s.time}`;
+  $('spaceIntel').classList.add('show');
+
+  $('focusSpaceKp').textContent=k.kp;
+  $('focusSpaceWind').textContent=(w.speed==='--'?'--':w.speed+' km/s');
+  $('focusSpaceBz').textContent=(m.bz==='--'?'--':m.bz+' nT');
+  $('focusSpaceG').textContent='G'+s.G+' · '+String(s.gText).toUpperCase();
+  $('focusSpaceR').textContent='R'+s.R+' · '+String(s.rText).toUpperCase();
+  $('focusSpaceXray').textContent=x.cls;
+  $('focusSpaceStamp').textContent=`NOAA SWPC // Kp ${k.time} // Solar wind ${w.time} // Scales ${s.time}`;
+  $('focusSpaceEvent').classList.add('show');
+
+  $('rightDesc').innerHTML=`<span style="color:var(--violet)">NOAA SWPC SPACE WEATHER CONTACT</span><br>Planetary Kp <b>${esc(k.kp)}</b> · Solar wind <b>${esc(w.speed)} km/s</b> · IMF Bz <b>${esc(m.bz)} nT</b><br>NOAA Scales: G${esc(s.G)} / R${esc(s.R)} / S${esc(s.S)}.`;
+  return {k,w,m,s,x};
+}
+function hideSpaceIntel(){
+  $('spaceIntel')?.classList.remove('show');
+  $('focusSpaceEvent')?.classList.remove('show');
+}
+
+let pulseTween=null;
+// P7.3 BUG-P7-3D-001: prevent the CSS flex/aspect-ratio feedback loop
+// (observed height 16,777,215 CSS px and canvas 33,554,432 device px).
+// The Earth is a square viewport: both dimensions are explicit, finite, bounded.
+function resize3D(){
+  const inFocus=container.parentElement?.id==='focusEarthHost';
+  const host=inFocus?$('focusEarthHost'):container.parentElement;
+  const hostRect=host?.getBoundingClientRect();
+  const outer=inFocus?document.querySelector('.focus-main'):$('centerViewport');
+  const outerRect=outer?.getBoundingClientRect();
+  const maxW=Number.isFinite(hostRect?.width)?hostRect.width:window.innerWidth;
+  const maxH=Number.isFinite(outerRect?.height)?outerRect.height:window.innerHeight;
+  const vw=window.innerWidth,vh=window.innerHeight;
+  let target;
+  if(inFocus){
+    target=Math.min(590,.62*vh,.48*vw,maxW*.88,maxH*.88);
+    if(vw<=850)target=Math.min(target,470,.48*vh,.72*vw);
+  }else if(vw<=600){
+    target=Math.min(270,.62*vw,maxW*.90,maxH*.84);
+  }else if(vw<=1050){
+    target=Math.min(292,.35*vw,maxW*.90,maxH*.84);
+  }else{
+    target=Math.min(306,.28*vw,.47*vh,maxW*.90,maxH*.84);
+  }
+  const side=Math.round(Math.max(64,Math.min(640,Number.isFinite(target)?target:240)));
+  if(!Number.isFinite(side)||side<1)return;
+  container.style.width=side+'px';
+  container.style.height=side+'px';
+  container.style.minHeight='0';
+  container.style.flex='0 0 auto';
+  camera.aspect=1;
+  camera.updateProjectionMatrix();
+  // The browser's previous 16M-pixel layout may have pushed OrbitControls
+  // to the maximum distance. Normalize only when out of the intended range.
+  if(!Number.isFinite(camera.position.distanceTo(controls.target)) || camera.position.distanceTo(controls.target)>27){
+    camera.position.set(0,0,22);controls.target.set(0,0,0);controls.update();
+  }
+  renderer.setSize(side,side,false);
+  renderer.domElement.style.width='100%';
+  renderer.domElement.style.height='100%';
+  renderer.render(scene,camera);
+}
+// Observe stable outer containers, not the resized child itself, to avoid loops.
+const earthResizeObserver=new ResizeObserver(()=>requestAnimationFrame(resize3D));
+earthResizeObserver.observe($('centerViewport'));
+earthResizeObserver.observe(document.querySelector('.focus-main'));
+window.addEventListener('resize',resize3D);
+resize3D();
+
+// ---------- FOCUS VIEW SYSTEM ----------
+const globeHome=container.parentElement;
+let focusOpen=false;
+function syncFocusPanel(){
+  $('focusMode').textContent=currentMode.toUpperCase()+' MODE';
+  document.querySelector('.focus-shell').classList.toggle('radar-focus-mode',currentMode==='radar');
+  $('focusTarget').textContent=currentTarget?.name||'--';
+  $('focusCoords').textContent=currentTarget?fmtCoord(currentTarget.lat,currentTarget.lon):'--';
+  $('focusLayer').textContent=currentMode==='quakes'?'USGS M2.5+':'EARTH CORE';
+  $('focusEvent').style.display=currentMode==='quakes'?'block':'none';
+  if(currentMode==='events'||currentMode==='storms'){
+    $('focusNasaEvent').style.display=selectedEonetMesh?'block':'none';
+  }else{
+    $('focusNasaEvent').style.display='none';
+    $('focusNasaEvent').classList.remove('show');
+  }
+  if(currentMode==='weather'||currentMode==='atmosphere'){
+    $('focusWxEvent').style.display=selectedWxMesh?'block':'none';
+  }else{
+    $('focusWxEvent').style.display='none';
+    $('focusWxEvent').classList.remove('show');
+  }
+  if(currentMode==='space'){
+    $('focusSpaceEvent').style.display='block';
+  }else{
+    $('focusSpaceEvent').style.display='none';
+    $('focusSpaceEvent').classList.remove('show');
+  }
+  if(currentMode==='radar'){
+    $('focusRadarContact').style.display='block';
+    $('focusRadarContact').classList.add('show');
+  }else{
+    $('focusRadarContact').style.display='none';
+    $('focusRadarContact').classList.remove('show');
+  }
+  if(currentMode==='global'){
+    $('focusGlobalEvent').style.display='block';
+  }else{
+    $('focusGlobalEvent').style.display='none';
+  }
+  if(currentMode==='summary'){
+    $('focusSummaryEvent').style.display='block';
+  }else{
+    $('focusSummaryEvent').style.display='none';
+    $('focusSummaryEvent').classList.remove('show');
+  }
+}
+function openFocusView(){
+  focusOpen=true;syncFocusPanel();
+  $('focusOverlay').classList.add('show');$('focusOverlay').setAttribute('aria-hidden','false');document.body.classList.add('focus-open');
+  if(currentMode==='radar'){
+    openRadarFocus();
+  }else{
+    $('focusEarthHost').appendChild(container);
+    requestAnimationFrame(()=>{resize3D();setTimeout(resize3D,80)});
+  }
+}
+function closeFocusView(){
+  if(!focusOpen)return;focusOpen=false;
+  if(container.parentElement===$('focusEarthHost'))globeHome.appendChild(container);
+  $('focusOverlay').classList.remove('show');$('focusOverlay').setAttribute('aria-hidden','true');document.body.classList.remove('focus-open');
+  document.querySelector('.focus-shell').classList.remove('radar-focus-mode');
+  requestAnimationFrame(()=>{resize3D();setTimeout(resize3D,80);if(radarMap&&currentMode==='radar')radarMap.invalidateSize()});
+}
+$('focusOpen').addEventListener('click',openFocusView);
+$('focusClose').addEventListener('click',closeFocusView);
+$('focusOverlay').addEventListener('pointerdown',e=>{if(e.target===$('focusOverlay'))closeFocusView()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&focusOpen)closeFocusView()});
+
+const quakeRaycaster=new THREE.Raycaster(),quakePointer=new THREE.Vector2();let pointerDownPos=null;
+
+// Phase 2.2 — robust NASA marker picking.
+// Instead of requiring the ray to hit a tiny 3D sphere, project every visible
+// EONET marker to screen coordinates and choose the nearest one inside a
+// pixel-radius. This remains reliable in both Bridge View and Focus View.
+const _pickWorld=new THREE.Vector3(),_pickCenter=new THREE.Vector3(),_pickCam=new THREE.Vector3(),_pickNdc=new THREE.Vector3();
+
+function nearestSurfaceMarkerAt(meshes,clientX,clientY,radiusPx=30){
+  if(!meshes?.length)return null;
+  const rect=renderer.domElement.getBoundingClientRect();
+  earth.getWorldPosition(_pickCenter);camera.getWorldPosition(_pickCam);
+  let best=null,bestD=radiusPx;
+  for(const mesh of meshes){
+    mesh.getWorldPosition(_pickWorld);
+    const nx=_pickWorld.x-_pickCenter.x,ny=_pickWorld.y-_pickCenter.y,nz=_pickWorld.z-_pickCenter.z;
+    const cx=_pickCam.x-_pickWorld.x,cy=_pickCam.y-_pickWorld.y,cz=_pickCam.z-_pickWorld.z;
+    if(nx*cx+ny*cy+nz*cz<=0)continue;
+    _pickNdc.copy(_pickWorld).project(camera);
+    if(_pickNdc.z<-1||_pickNdc.z>1)continue;
+    const sx=rect.left+(_pickNdc.x*.5+.5)*rect.width;
+    const sy=rect.top+(-_pickNdc.y*.5+.5)*rect.height;
+    const d=Math.hypot(clientX-sx,clientY-sy);
+    if(d<bestD){bestD=d;best=mesh}
+  }
+  return best;
+}
+
+function nearestEonetMarkerAt(clientX,clientY,radiusPx=30){
+  if(!eonetMeshes.length)return null;
+  const rect=renderer.domElement.getBoundingClientRect();
+  earth.getWorldPosition(_pickCenter);
+  camera.getWorldPosition(_pickCam);
+  let best=null,bestD=radiusPx;
+
+  for(const mesh of eonetMeshes){
+    mesh.getWorldPosition(_pickWorld);
+
+    // Ignore markers on the back side of the globe.
+    const nx=_pickWorld.x-_pickCenter.x, ny=_pickWorld.y-_pickCenter.y, nz=_pickWorld.z-_pickCenter.z;
+    const cx=_pickCam.x-_pickWorld.x, cy=_pickCam.y-_pickWorld.y, cz=_pickCam.z-_pickWorld.z;
+    if(nx*cx+ny*cy+nz*cz<=0)continue;
+
+    _pickNdc.copy(_pickWorld).project(camera);
+    if(_pickNdc.z<-1||_pickNdc.z>1)continue;
+    const sx=rect.left+(_pickNdc.x*.5+.5)*rect.width;
+    const sy=rect.top+(-_pickNdc.y*.5+.5)*rect.height;
+    const d=Math.hypot(clientX-sx,clientY-sy);
+    if(d<bestD){bestD=d;best=mesh}
+  }
+  return best;
+}
+
+renderer.domElement.addEventListener('pointerdown',e=>{pointerDownPos={x:e.clientX,y:e.clientY}});
+renderer.domElement.addEventListener('pointermove',e=>{
+  let hit=null;
+  if(currentMode==='global')hit=nearestSurfaceMarkerAt(globalMeshes,e.clientX,e.clientY,34);
+  else if(['events','storms'].includes(currentMode))hit=nearestEonetMarkerAt(e.clientX,e.clientY,32);
+  else if(['weather','atmosphere'].includes(currentMode))hit=nearestSurfaceMarkerAt(wxMeshes,e.clientX,e.clientY,34);
+  renderer.domElement.style.cursor=hit?'pointer':'grab';
+});
+renderer.domElement.addEventListener('pointerup',e=>{
+  if(!pointerDownPos)return;
+  const moved=Math.hypot(e.clientX-pointerDownPos.x,e.clientY-pointerDownPos.y);pointerDownPos=null;if(moved>6)return;
+  if(!['global','quakes','events','storms','weather','atmosphere'].includes(currentMode))return;
+  const rect=renderer.domElement.getBoundingClientRect();
+  quakePointer.x=((e.clientX-rect.left)/rect.width)*2-1;quakePointer.y=-((e.clientY-rect.top)/rect.height)*2+1;
+  quakeRaycaster.setFromCamera(quakePointer,camera);
+  const earthHit=quakeRaycaster.intersectObject(earth,false)[0];
+  if(currentMode==='global'){
+    const hit=nearestSurfaceMarkerAt(globalMeshes,e.clientX,e.clientY,36);
+    if(hit)routeGlobalContact(hit.userData.globalContact);
+  }else if(currentMode==='quakes'){
+    const hit=quakeRaycaster.intersectObjects(quakeMeshes,false).find(h=>!earthHit||h.distance<=earthHit.distance+.20);
+    if(hit)showQuakeIntel(hit.object);
+  }else if(currentMode==='events'||currentMode==='storms'){
+    const hit=nearestEonetMarkerAt(e.clientX,e.clientY,34);
+    if(hit)showEonetIntel(hit);
+  }else{
+    const hit=nearestSurfaceMarkerAt(wxMeshes,e.clientX,e.clientY,36);
+    if(hit)showWxIntel(hit);
+  }
+});
+$('quakeClose').addEventListener('click',hideQuakeIntel);
+$('eventClose').addEventListener('click',hideEonetIntel);
+$('wxClose').addEventListener('click',hideWxIntel);
+$('spaceClose').addEventListener('click',hideSpaceIntel);
+
+$('radarPrev').addEventListener('click',()=>stepRadar(-1));
+$('radarNext').addEventListener('click',()=>stepRadar(1));
+$('radarRange').addEventListener('input',e=>applyRadarFrame(e.target.value));
+$('focusRadarPrev').addEventListener('click',()=>stepRadar(-1));
+$('focusRadarNext').addEventListener('click',()=>stepRadar(1));
+$('focusRadarRange').addEventListener('input',e=>applyRadarFrame(e.target.value));
+
+(function animate(){requestAnimationFrame(animate);TWEEN.update();earth.rotation.y+=.00028;orbit1.rotation.z+=.00065;orbit2.rotation.z-=.00042;controls.update();renderer.render(scene,camera)})();
+
+// ---------- LEFT NAV ----------
+let idx=0;
+targets.forEach((g,gi)=>{const h=document.createElement('div');h.className='accordion-head'+(gi===0?' active':'');h.textContent=g.group;const c=document.createElement('div');c.className='accordion-content'+(gi===0?' show':'');h.onclick=()=>{h.classList.toggle('active');c.classList.toggle('show')};g.items.forEach(t=>{const i=idx++;const b=document.createElement('button');b.className='target-btn';b.id='target-'+i;b.innerHTML=`<span>${esc(t.name)}</span><small>${esc(t.sub)}</small>`;b.onclick=()=>selectTarget(i);c.appendChild(b)});$('targetList').append(h,c)});
+async function loadLandmarkPhoto(target){
+  const img=$('landmarkPhoto'),ph=$('photoPlaceholder'),credit=$('photoCredit');
+  img.hidden=true;ph.style.display='flex';ph.textContent='LOADING LANDMARK VISUAL...';
+  credit.textContent='Photo source: Wikimedia Commons open media';
+  try{
+    const term=(target.wiki||target.sub||target.name)+' -logo';
+    const p=new URLSearchParams({action:'query',generator:'search',gsrsearch:term,gsrnamespace:'6',gsrlimit:'6',prop:'imageinfo',iiprop:'url|mime|extmetadata',iiurlwidth:'800',format:'json',origin:'*'});
+    const r=await fetch('https://commons.wikimedia.org/w/api.php?'+p);
+    if(!r.ok)throw new Error('Wikimedia '+r.status);
+    const d=await r.json(),pages=Object.values(d.query?.pages||{});
+    const page=pages.find(x=>{const ii=x.imageinfo?.[0];return ii?.thumburl && String(ii.mime||'').startsWith('image/') && !/svg/i.test(ii.mime||'')}) || pages.find(x=>x.imageinfo?.[0]?.thumburl);
+    const ii=page?.imageinfo?.[0];
+    if(!ii?.thumburl)throw new Error('No suitable photo');
+    img.src=ii.thumburl;img.alt=target.name+' 實景照片';img.hidden=false;ph.style.display='none';
+    const filePage=ii.descriptionurl || ('https://commons.wikimedia.org/wiki/'+encodeURIComponent(page.title).replace(/%20/g,'_'));
+    const artist=(ii.extmetadata?.Artist?.value||'Wikimedia contributor').replace(/<[^>]*>/g,'');
+    credit.innerHTML=`Visual: <a href="${filePage}" target="_blank" rel="noopener">Wikimedia Commons</a> · ${esc(artist).slice(0,80)} · 授權請見原始檔案頁`;
+  }catch(e){ph.textContent='LANDMARK VISUAL UNAVAILABLE';credit.textContent='Wikimedia 圖片暫時無法載入；不影響其他分析功能。'}
+}
+function selectTarget(i){currentTarget=flatTargets[i];document.querySelectorAll('.target-btn').forEach(b=>b.classList.remove('active'));$('target-'+i)?.classList.add('active');targetMeshes.forEach(m=>{m.dot.material.color.setHex(0x35f2ff);m.ring.visible=false;m.ring.scale.set(1,1,1)});const m=targetMeshes[i];m.dot.material.color.setHex(0xff3d9a);m.ring.visible=true;if(pulseTween)pulseTween.stop();pulseTween=new TWEEN.Tween(m.ring.scale).to({x:2.2,y:2.2,z:2.2},800).yoyo(true).repeat(Infinity).start();$('targetName').textContent=currentTarget.name;$('targetCoords').textContent=fmtCoord(currentTarget.lat,currentTarget.lon);$('mapIframe').src=`https://maps.google.com/maps?q=${currentTarget.lat},${currentTarget.lon}&t=k&z=12&ie=UTF8&iwloc=&output=embed`;$('hudTarget').textContent=currentTarget.sub;$('hudCoords').textContent=fmtCoord(currentTarget.lat,currentTarget.lon);loadLandmarkPhoto(currentTarget);weatherCache=null;targetAirCache=null;weatherRequestSeq++;targetAirRequestSeq++;syncFocusPanel();renderMode(currentMode)}
+
+// ---------- LIVE DATA ----------
+let weatherRequestSeq=0;
+async function getWeather(){
+  if(weatherCache)return weatherCache;
+  const seq=++weatherRequestSeq,targetSnapshot=currentTarget;
+  const p=new URLSearchParams({latitude:targetSnapshot.lat,longitude:targetSnapshot.lon,current:'temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,rain,weather_code,cloud_cover,surface_pressure,wind_speed_10m,wind_direction_10m,wind_gusts_10m',hourly:'precipitation_probability,temperature_2m,cloud_cover,wind_speed_10m',forecast_days:'2',timezone:'auto'});
+  const r=await fetch('https://api.open-meteo.com/v1/forecast?'+p);
+  if(!r.ok)throw new Error('Open-Meteo '+r.status);
+  const d=await r.json();
+  if(seq===weatherRequestSeq&&currentTarget===targetSnapshot)weatherCache=d;
+  return d;
+}
+let targetAirRequestSeq=0;
+async function getTargetAirQuality(){
+  if(targetAirCache)return targetAirCache;
+  const seq=++targetAirRequestSeq,targetSnapshot=currentTarget;
+  const p=new URLSearchParams({
+    latitude:targetSnapshot.lat,longitude:targetSnapshot.lon,
+    current:'us_aqi,pm2_5,pm10,ozone,aerosol_optical_depth,dust,uv_index',
+    timezone:'auto'
+  });
+  const r=await fetch('https://air-quality-api.open-meteo.com/v1/air-quality?'+p);
+  if(!r.ok)throw new Error('Open-Meteo air quality '+r.status);
+  const d=await r.json();
+  if(seq===targetAirRequestSeq&&currentTarget===targetSnapshot)targetAirCache=d;
+  return d;
+}
+async function getEonet(category=''){const url='https://eonet.gsfc.nasa.gov/api/v3/events?status=open&limit=30&days=30'+(category?'&category='+encodeURIComponent(category):'');const r=await fetch(url);if(!r.ok)throw new Error('NASA EONET '+r.status);return r.json()}
+async function getEvents(){if(!eventsCache)eventsCache=await getEonet();return eventsCache}
+async function getQuakes(){if(quakesCache)return quakesCache;const r=await fetch('https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_day.geojson');if(!r.ok)throw new Error('USGS '+r.status);quakesCache=await r.json();return quakesCache}
+async function getSpace(){
+  if(spaceCache)return spaceCache;
+  const urls={
+    kp:'https://services.swpc.noaa.gov/products/noaa-planetary-k-index.json',
+    wind:'https://services.swpc.noaa.gov/products/summary/solar-wind-speed.json',
+    mag:'https://services.swpc.noaa.gov/products/summary/solar-wind-mag-field.json',
+    scales:'https://services.swpc.noaa.gov/products/noaa-scales.json',
+    xray:'https://services.swpc.noaa.gov/json/goes/primary/xray-flares-latest.json'
+  };
+  const entries=await Promise.all(Object.entries(urls).map(async([key,url])=>{
+    try{
+      const r=await fetch(url,{cache:'no-store'});
+      if(!r.ok)throw new Error(key+' '+r.status);
+      return [key,await r.json()];
+    }catch(err){
+      console.warn('NOAA SWPC feed unavailable:',key,err);
+      return [key,null];
+    }
+  }));
+  spaceCache=Object.fromEntries(entries);
+  if(!spaceCache.kp&&!spaceCache.wind&&!spaceCache.mag&&!spaceCache.scales&&!spaceCache.xray)throw new Error('NOAA SWPC feeds unavailable');
+  return spaceCache;
+}
+function wmo(code){const m={0:'晴朗',1:'大致晴朗',2:'局部多雲',3:'陰天',45:'霧',48:'霧淞',51:'毛毛雨',53:'毛毛雨',55:'強毛毛雨',61:'小雨',63:'中雨',65:'大雨',71:'小雪',73:'中雪',75:'大雪',80:'陣雨',81:'陣雨',82:'強陣雨',95:'雷雨',96:'雷雨／冰雹',99:'強雷雨／冰雹'};return m[code]||'氣象代碼 '+code}
+
+// ---------- PHASE 6 // PLANETARY INTELLIGENCE SYNTHESIS ----------
+function haversineKm(lat1,lon1,lat2,lon2){
+  const Rk=6371,toRad=v=>v*Math.PI/180;
+  const dLat=toRad(lat2-lat1),dLon=toRad(lon2-lon1);
+  const a=Math.sin(dLat/2)**2+Math.cos(toRad(lat1))*Math.cos(toRad(lat2))*Math.sin(dLon/2)**2;
+  return 2*Rk*Math.asin(Math.sqrt(a));
+}
+function nearestQuakeToTarget(data,minMag=4){
+  let best=null;
+  for(const f of data?.features||[]){
+    const c=f.geometry?.coordinates,p=f.properties||{},mag=Number(p.mag);
+    if(!Array.isArray(c)||!Number.isFinite(mag)||mag<minMag)continue;
+    const d=haversineKm(currentTarget.lat,currentTarget.lon,Number(c[1]),Number(c[0]));
+    if(!best||d<best.distanceKm)best={distanceKm:d,mag,place:p.place||'Unnamed event',time:p.time};
+  }
+  return best;
+}
+function nearestEonetToTarget(data){
+  let best=null;
+  for(const ev of data?.events||[]){
+    const p=eventPoint(ev);if(!p)continue;
+    const d=haversineKm(currentTarget.lat,currentTarget.lon,p.lat,p.lon);
+    if(!best||d<best.distanceKm)best={distanceKm:d,title:ev.title||'Unnamed event',category:eventCategoryTitle(ev),date:p.geometry?.date||'--'};
+  }
+  return best;
+}
+function aqiBand(aqi){
+  const n=Number(aqi);
+  if(!Number.isFinite(n))return '資料不足';
+  if(n<=50)return '良好';
+  if(n<=100)return '普通';
+  if(n<=150)return '對敏感族群偏高';
+  return '偏高';
+}
+function summaryRow(label,value,cls=''){
+  return `<div class="summary-source-row ${cls}"><span>${esc(label)}</span><b>${esc(value)}</b></div>`;
+}
+function summarySpaceSnapshot(d){
+  if(!d)return null;
+  return {k:swpcLatestKp(d.kp),w:swpcWind(d.wind),m:swpcMag(d.mag),s:swpcScales(d.scales),x:swpcXray(d.xray)};
+}
+function buildInterpretation(obs){
+  const notes=[];
+  if(obs.weather){
+    const c=obs.weather.current||{},wind=Number(c.wind_speed_10m),precip=Number(c.precipitation);
+    if(Number.isFinite(precip)&&precip>0)notes.push(`目標位置的 Open-Meteo 模型目前回報降水 ${precip} mm。`);
+    else notes.push(`目標位置目前的 Open-Meteo 天氣狀態為「${wmo(c.weather_code)}」。`);
+    if(Number.isFinite(wind)&&wind>=40)notes.push(`10 公尺風速 ${wind} km/h，屬本摘要規則中的較強風訊號，建議回到 WEATHER 模式查看細節。`);
+  }
+  if(obs.air){
+    const aq=obs.air.current?.us_aqi;
+    notes.push(`空氣品質模型 US AQI ${aq??'--'}，分層為「${aqiBand(aq)}」。`);
+  }
+  if(obs.quakeNearest){
+    const q=obs.quakeNearest;
+    notes.push(`本次 USGS M2.5+ / 24H feed 中，距目標最近的 M4+ 事件約 ${Math.round(q.distanceKm)} km（M${q.mag.toFixed(1)}）。這是距離摘要，不等同災害影響評估。`);
+  }else if(obs.quakes){
+    notes.push('本次 USGS feed 未找到可用的 M4+ 鄰近事件摘要。');
+  }
+  if(obs.eventNearest){
+    const e=obs.eventNearest;
+    if(e.distanceKm<=1500)notes.push(`NASA EONET 本次最多 30 筆 open-event sample 中，最近事件為「${e.title}」，約 ${Math.round(e.distanceKm)} km。`);
+    else notes.push('NASA EONET 本次最多 30 筆 open-event sample 中，未見距目標 1500 km 內的事件；這不是完整全球無事件聲明。');
+  }
+  if(obs.space){
+    const kp=Number(obs.space.k.kp),g=Number(obs.space.s.G);
+    if(Number.isFinite(kp)&&kp>=5)notes.push(`行星 Kp ${kp}，太空天氣擾動值得持續觀察。`);
+    else notes.push(`NOAA SWPC 行星 Kp ${obs.space.k.kp}、G${obs.space.s.G}；本摘要未將其解讀為目標地面的地方性警報。`);
+  }
+  if(obs.radarFrame){
+    notes.push(`RainViewer 最新可用歷史雷達影格為 ${radarLatestText(obs.radarFrame)}；Phase 6 不讀取目標像素，因此不自動宣稱目標正在降雨。`);
+  }
+  return notes;
+}
+async function buildPlanetaryBrief(){
+  const settled=await Promise.allSettled([
+    getWeather(),getTargetAirQuality(),getEvents(),getQuakes(),getSpace(),loadRadarMeta()
+  ]);
+  const [w,a,e,q,s,r]=settled;
+  // BUG-SUMMARY-001 FIX (P6.1):
+  // Availability is based on usable channel data, not only Promise fulfillment.
+  // Radar frame state is derived directly from the fulfilled RainViewer payload
+  // so the brief does not depend on a global side effect.
+  const radarPast=(r.status==='fulfilled'&&Array.isArray(r.value?.radar?.past))?r.value.radar.past:[];
+  const obs={
+    weather:w.status==='fulfilled'&&w.value?.current?w.value:null,
+    air:a.status==='fulfilled'&&a.value?.current?a.value:null,
+    events:e.status==='fulfilled'&&Array.isArray(e.value?.events)?e.value:null,
+    quakes:q.status==='fulfilled'&&Array.isArray(q.value?.features)?q.value:null,
+    space:s.status==='fulfilled'?summarySpaceSnapshot(s.value):null,
+    radarFrame:radarPast.length?radarPast.at(-1):null,
+    radarFrameCount:radarPast.length
+  };
+  obs.quakeNearest=obs.quakes?nearestQuakeToTarget(obs.quakes,4):null;
+  obs.eventNearest=obs.events?nearestEonetToTarget(obs.events):null;
+  const unavailable=[
+    !obs.weather?'WEATHER':null,
+    !obs.air?'ATMOSPHERE':null,
+    !obs.events?'EONET':null,
+    !obs.quakes?'USGS':null,
+    !obs.space?'SWPC':null,
+    !obs.radarFrame?'RADAR':null
+  ].filter(Boolean);
+
+  const c=obs.weather?.current||{},aq=obs.air?.current||{},sp=obs.space;
+  const observed=[
+    summaryRow('OPEN-METEO // WEATHER',obs.weather?`${wmo(c.weather_code)} · ${c.temperature_2m}°C · RH ${c.relative_humidity_2m}%`:'UNAVAILABLE',obs.weather?'':'off'),
+    summaryRow('OPEN-METEO / CAMS // ATMOSPHERE',obs.air?`US AQI ${aq.us_aqi??'--'} · PM2.5 ${aq.pm2_5??'--'} μg/m³`:'UNAVAILABLE',obs.air?'':'off'),
+    summaryRow('USGS // SEISMIC',obs.quakes?`${obs.quakes.metadata?.count??obs.quakes.features?.length??'--'} M2.5+ / 24H${obs.quakeNearest?` · nearest M4+ ${Math.round(obs.quakeNearest.distanceKm)} km`:''}`:'UNAVAILABLE',obs.quakes?'':'off'),
+    summaryRow('NASA EONET // OPEN EVENTS',obs.events?`${obs.events.events?.length??0} returned${obs.eventNearest?` · nearest ${Math.round(obs.eventNearest.distanceKm)} km`:''}`:'UNAVAILABLE',obs.events?'':'off'),
+    summaryRow('NOAA SWPC // SPACE WX',sp?`Kp ${sp.k.kp} · G${sp.s.G} / R${sp.s.R} / S${sp.s.S}`:'UNAVAILABLE',sp?'':'off'),
+    summaryRow('RAINVIEWER // RADAR',obs.radarFrame?`${radarLatestText(obs.radarFrame)} · ${obs.radarFrameCount} past frames`:'UNAVAILABLE',obs.radarFrame?'':'off')
+  ].join('');
+
+  const freshness=[
+    obs.weather?.current?.time?`Weather ${obs.weather.current.time}`:null,
+    obs.air?.current?.time?`Air ${obs.air.current.time}`:null,
+    obs.quakes?.metadata?.generated?`USGS ${fmtTime(new Date(obs.quakes.metadata.generated))}`:null,
+    obs.eventNearest?.date?`EONET nearest ${obs.eventNearest.date}`:null,
+    sp?.k?.time&&sp.k.time!=='--'?`SWPC Kp ${sp.k.time}`:null,
+    obs.radarFrame?`Radar ${radarLatestText(obs.radarFrame)}`:null
+  ].filter(Boolean).join(' // ');
+
+  const interpretation=buildInterpretation(obs);
+  return {obs,observed,freshness,interpretation,unavailable};
+}
+function renderPlanetaryBrief(brief){
+  const target=`ACTIVE TARGET // ${currentTarget.name} // ${fmtCoord(currentTarget.lat,currentTarget.lon)}`;
+  const interp=brief.interpretation.map(x=>`• ${esc(x)}`).join('<br>')||'目前可用資料不足，無法形成跨來源解讀。';
+  $('summaryTarget').textContent=target;
+  $('summaryObserved').innerHTML=brief.observed;
+  $('summaryFreshness').textContent='DATA FRESHNESS // '+(brief.freshness||'--');
+  $('summaryInterpret').innerHTML='<b>INTERPRETATION</b>'+interp;
+  $('focusSummaryTarget').textContent=target;
+  $('focusSummaryObserved').innerHTML=brief.observed;
+  $('focusSummaryInterpret').innerHTML=interp;
+  $('focusSummaryFreshness').textContent='DATA FRESHNESS // '+(brief.freshness||'--');
+  $('focusSummaryEvent').classList.add('show');
+  $('rightDesc').innerHTML=`<span style="color:var(--violet)">PLANETARY INTELLIGENCE BRIEF</span><br><b>${esc(currentTarget.name)}</b> · 6 intelligence channels queried · ${brief.unavailable.length?esc(brief.unavailable.join(', ')+' unavailable'):'all channels returned'}<br><span style="color:#7896a2">Observed Data 與 Interpretation 已分離；Synthesis Engine V1 為瀏覽器端規則式整合，不是官方預警。</span>`;
+}
+
+function setAnalysis(title,state,html){$('analysisTitle').textContent=title;$('analysisState').textContent=state;$('analysisLog').innerHTML=html;$('dataTime').textContent=fmtTime()}
+function loading(title){setAnalysis(title,'LINKING','<div style="color:var(--cyan)">>> CONNECTING TO LIVE DATA NETWORK...</div>')}
+function fail(title,e){setAnalysis(title,'DEGRADED',`<div style="color:var(--red)">資料暫時無法取得：${esc(e.message)}</div><div style="margin-top:7px;color:var(--muted)">網路、CORS 或資料供應端可能暫時不可用；其他模組仍可使用。</div>`)}
+
+// ---------- RADAR ----------
+let radarMap=null,radarLayer=null,focusRadarMap=null,focusRadarLayer=null;
+let radarMeta=null,radarFrames=[],radarIndex=0,radarRequestPromise=null;
+
+function radarAttribution(){
+  return 'Radar imagery © <a href="https://www.rainviewer.com/" target="_blank" rel="noopener">RainViewer</a>';
+}
+function baseAttribution(){
+  return '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>';
+}
+function ensureRadarMap(){
+  if(radarMap)return;
+  radarMap=L.map('radarMap',{zoomControl:true,worldCopyJump:true,minZoom:2,maxZoom:7,preferCanvas:true})
+    .setView([currentTarget.lat,currentTarget.lon],5);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
+    minZoom:2,maxZoom:7,attribution:baseAttribution(),updateWhenIdle:true,keepBuffer:1
+  }).addTo(radarMap);
+}
+function ensureFocusRadarMap(){
+  if(focusRadarMap)return;
+  focusRadarMap=L.map('focusRadarMap',{zoomControl:true,worldCopyJump:true,minZoom:2,maxZoom:7,preferCanvas:true})
+    .setView([currentTarget.lat,currentTarget.lon],5);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
+    minZoom:2,maxZoom:7,attribution:baseAttribution(),updateWhenIdle:true,keepBuffer:1
+  }).addTo(focusRadarMap);
+}
+// Cache metadata separately from the frames currently displayed.
+const RADAR_TTL=5*60000, RADAR_MAX_AGE=30*60000;
+let radarCache=null, radarFetchedAt=0, radarRetryAt=0, radarFailed=false;
+function radarStatus(frame){
+  if(!frame || Date.now()-frame.time*1000>RADAR_MAX_AGE)return 'STALE';
+  return radarFailed?'DEGRADED':'LIVE';
+}
+function radarLatestText(frame){
+  const status=radarStatus(frame);
+  return (status==='LIVE'?'':status+' ')+radarTimeText(frame);
+}
+async function loadRadarMeta(force=false){
+  if(radarRequestPromise)return radarRequestPromise;
+  if(!force && radarCache && (radarFailed?Date.now()<radarRetryAt:Date.now()-radarFetchedAt<RADAR_TTL))return radarCache;
+  radarRequestPromise=(async()=>{
+    const controller=new AbortController();
+    const timeout=setTimeout(()=>controller.abort(),15000);
+    try{
+      const r=await fetch('https://api.rainviewer.com/public/weather-maps.json',{cache:'no-store',signal:controller.signal});
+      if(!r.ok)throw new Error('RainViewer '+r.status);
+      const d=await r.json();
+      const past=d.radar?.past;
+      if(!d.host || !Array.isArray(past)||!past.length ||
+        past.some(f=>!f?.path||!Number.isFinite(f.time)||f.time<=0))throw new Error('Invalid radar data');
+      past.sort((a,b)=>a.time-b.time);
+      if(radarCache && past.at(-1).time<radarCache.radar.past.at(-1).time)throw new Error('Older radar feed');
+      radarCache=d;
+      radarFetchedAt=Date.now();
+      radarFailed=false;
+      return d;
+    }catch(error){
+      radarFailed=true;
+      radarRetryAt=Date.now()+60000;
+      if(!radarCache)throw error;
+      return radarCache;
+    }finally{clearTimeout(timeout)}
+  })();
+  try{return await radarRequestPromise}finally{radarRequestPromise=null}
+}
+function installRadar(d,preserve){
+  const selected=preserve && radarIndex<radarFrames.length-1?radarFrames[radarIndex]?.time:null;
+  radarMeta=d;
+  radarFrames=d.radar.past;
+  const pos=radarFrames.findIndex(f=>f.time===selected);
+  applyRadarFrame(pos<0?radarFrames.length-1:pos);
+}
+function radarWarning(){
+  const state=radarStatus(radarFrames.at(-1));
+  return state==='LIVE'?'':state==='STALE'?'STALE · 雷達資料過期':'DEGRADED · 更新失敗，顯示快取';
+}
+function refreshRadarLabel(){
+  const warning=radarWarning();
+  if($('radarDeckSelectedFrame'))$('analysisState').textContent=radarStatus(radarFrames.at(-1));
+  $('focusRadarTarget').textContent='TARGET RADAR // '+currentTarget.name+(warning?' · '+warning:'');
+  const node=$('radarWarning');
+  if(node)node.textContent=warning;
+}
+async function checkRadar(){
+  if(document.hidden||currentMode!=='radar'||!$('radarDeckSelectedFrame'))return;
+  const ticket=modeRevision;
+  refreshRadarLabel();
+  const d=await loadRadarMeta();
+  if(ticket!==modeRevision)return;
+  if(d!==radarMeta)installRadar(d,true);
+  refreshRadarLabel();
+}
+function resumeRadar(){
+  if(document.hidden)return;
+  if(currentMode==='radar')checkRadar();
+  else if(['global','summary'].includes(currentMode)&&Date.now()-radarFetchedAt>=RADAR_TTL)renderMode(currentMode);
+}
+setInterval(checkRadar,30000);
+document.addEventListener('visibilitychange',resumeRadar);
+window.addEventListener('pageshow',e=>{if(e.persisted)resumeRadar()});
+function radarTileUrl(frame){
+  return `${radarMeta.host}${frame.path}/256/{z}/{x}/{y}/2/1_1.png`;
+}
+function radarFrameDate(frame){return new Date(frame.time*1000)}
+function radarTimeText(frame){
+  if(!frame)return '--';
+  return radarFrameDate(frame).toLocaleString('zh-TW',{
+    hour12:false,month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',timeZoneName:'short'
+  });
+}
+function updateRadarHud(){
+  const frame=radarFrames[radarIndex],max=Math.max(0,radarFrames.length-1);
+  $('radarRange').max=max;$('radarRange').value=radarIndex;
+  $('focusRadarRange').max=max;$('focusRadarRange').value=radarIndex;
+  $('radarTime').textContent=radarTimeText(frame);$('focusRadarTime').textContent=radarTimeText(frame);
+  $('radarFrame').textContent=`${radarIndex+1} / ${radarFrames.length}`;
+  $('focusRadarFrame').textContent=`${radarIndex+1} / ${radarFrames.length}`;
+  $('focusRadarContactTime').textContent=radarTimeText(frame);
+  $('focusRadarContactFrame').textContent=`${radarIndex+1} / ${radarFrames.length}`;
+  $('focusRadarTarget').textContent=`TARGET RADAR // ${currentTarget.name}`;
+  const deckTime=$('radarDeckSelectedFrame');
+  const deckCount=$('radarDeckFrameCount');
+  if(deckTime)deckTime.textContent=radarTimeText(frame);
+  if(deckCount)deckCount.textContent=radarFrames.length;
+  $('radarPrev').disabled=radarIndex<=0;$('focusRadarPrev').disabled=radarIndex<=0;
+  $('radarNext').disabled=radarIndex>=max;$('focusRadarNext').disabled=radarIndex>=max;
+}
+// BUG-RADAR-001 FIX (P5.1): Timeline, Analyzer, Focus and Analysis Deck share one selected frame state.
+function applyRadarFrame(index){
+  if(!radarMeta||!radarFrames.length)return;
+  radarIndex=Math.max(0,Math.min(radarFrames.length-1,Number(index)||0));
+  const frame=radarFrames[radarIndex],url=radarTileUrl(frame);
+  ensureRadarMap();
+  if(radarLayer)radarMap.removeLayer(radarLayer);
+  radarLayer=L.tileLayer(url,{
+    minZoom:2,maxZoom:7,maxNativeZoom:7,opacity:.76,zIndex:5,
+    attribution:radarAttribution(),updateWhenIdle:true,keepBuffer:1
+  }).addTo(radarMap);
+  if(focusRadarMap){
+    if(focusRadarLayer)focusRadarMap.removeLayer(focusRadarLayer);
+    focusRadarLayer=L.tileLayer(url,{
+      minZoom:2,maxZoom:7,maxNativeZoom:7,opacity:.78,zIndex:5,
+      attribution:radarAttribution(),updateWhenIdle:true,keepBuffer:1
+    }).addTo(focusRadarMap);
+  }
+  updateRadarHud();
+  if(currentMode==='radar'){
+    $('rightDesc').innerHTML=`<span style="color:var(--cyan)">RAINVIEWER RADAR IMAGE LAYER</span> <strong id="radarWarning" style="color:var(--yellow)"></strong><br>中心：<b>${esc(currentTarget.name)}</b> · 影格 ${radarIndex+1}/${radarFrames.length}<br>時間：${esc(radarTimeText(frame))} · Universal Blue · historical radar.`;
+    refreshRadarLabel();
+  }
+}
+function stepRadar(delta){applyRadarFrame(radarIndex+delta)}
+async function showRadar(valid){
+  ensureRadarMap();
+  const d=await loadRadarMeta();
+  if(!valid())return;
+  radarMap.setView([currentTarget.lat,currentTarget.lon],5,{animate:false});
+  installRadar(d,false);
+  if(focusOpen)openRadarFocus();
+  setTimeout(()=>{if(valid())radarMap.invalidateSize()},120);
+  return {time:radarFrameDate(radarFrames[radarIndex]),count:radarFrames.length,generated:new Date(d.generated*1000),index:radarIndex};
+}
+function openRadarFocus(){
+  ensureFocusRadarMap();
+  const center=radarMap?radarMap.getCenter():L.latLng(currentTarget.lat,currentTarget.lon);
+  const zoom=radarMap?radarMap.getZoom():5;
+  focusRadarMap.setView(center,zoom,{animate:false});
+  applyRadarFrame(radarIndex);
+  $('focusRadarContact').classList.add('show');
+  setTimeout(()=>focusRadarMap.invalidateSize(),150);
+}
+
+// ---------- MODES ----------
+let modeRevision=0;
+async function renderMode(mode){
+  const ticket=++modeRevision, target=currentTarget;
+  const valid=()=>ticket===modeRevision && mode===currentMode && target===currentTarget;
+  currentMode=mode;syncFocusPanel();$('focusOpen').disabled=false;$('focusOpen').style.opacity='1';$('focusOpen').title=mode==='radar'?'開啟 Radar Focus View':'放大中央地球分析區';document.querySelectorAll('.mode-btn').forEach(b=>b.classList.toggle('active',b.dataset.mode===mode));$('targetMode').textContent=mode.toUpperCase();$('modeChip').textContent=mode.toUpperCase()+' MODE';$('hudMode').textContent=mode.toUpperCase();$('centerViewport').classList.toggle('radar-mode',mode==='radar');$('centerViewport').classList.toggle('quake-mode',mode==='quakes');$('centerViewport').classList.toggle('event-mode',mode==='events'||mode==='storms');$('centerViewport').classList.toggle('wx-mode',mode==='weather'||mode==='atmosphere');$('centerViewport').classList.toggle('space-mode',mode==='space');$('centerViewport').classList.toggle('summary-mode',mode==='summary');$('centerViewport').classList.toggle('global-mode',mode==='global');if(mode!=='global'){clearGlobalLayer()}if(mode!=='quakes'){clearQuakeLayer()}if(mode!=='events'&&mode!=='storms'){clearEonetLayer()}if(mode!=='weather'&&mode!=='atmosphere'){clearWxLayer()}if(mode!=='space'){clearSpaceWxLayer()}$('rightDesc').innerHTML=`<span style="color:var(--cyan)">[${esc(currentTarget.name)}]</span><br>${esc(currentTarget.desc)}`;
+ try{
+  if(mode==='global'){
+    loading('GLOBAL // PLANETARY SITUATION OVERVIEW');
+    const settled=await Promise.allSettled([getWeather(),getEvents(),getQuakes(),getSpace(),loadRadarMeta()]);
+    if(!valid())return;
+    
+    const [w,e,q,s,r]=settled;
+    const weather=w.status==='fulfilled'?w.value:null;
+    const events=e.status==='fulfilled'?e.value:null;
+    const quakes=q.status==='fulfilled'?q.value:null;
+    const space=s.status==='fulfilled'?summarySpaceSnapshot(s.value):null;
+    const radarPast=(r.status==='fulfilled'&&Array.isArray(r.value?.radar?.past))?r.value.radar.past:[];
+    const radarFrame=radarPast.at(-1)||null;
+    const wc=weather?.current||null;
+    const sigQuakes=(quakes?.features||[])
+      .filter(f=>Number(f.properties?.mag)>=4.5&&f.geometry?.type==='Point')
+      .sort((a,b)=>Number(b.properties?.mag||0)-Number(a.properties?.mag||0));
+    const sigEvents=(events?.events||[])
+      .filter(ev=>globalEventPriority(ev)>0&&eventPoint(ev))
+      .sort((a,b)=>globalEventPriority(b)-globalEventPriority(a));
+    const maxMag=sigQuakes.length?Number(sigQuakes[0].properties?.mag):NaN;
+    const kp=Number(space?.k?.kp);
+    const unavailable=[weather,events,quakes,space,radarFrame].filter(x=>!x).length;
+    const status=globalEarthStatus(maxMag,kp,unavailable);
+    const plotted=buildGlobalMarkers(sigQuakes,sigEvents);
+    const freshness=globalFreshnessText(quakes,events,space,radarFrame);
+    globalSituation={status,events:events?.events?.length??null,sigEvents:sigEvents.length,sigQuakes:sigQuakes.length,kp:space?.k?.kp??'--',freshness,plotted};
+
+    $('hudWeather').textContent=wc?`${wc.temperature_2m}°C · ${wmo(wc.weather_code)}`:'UNAVAILABLE';
+    $('hudEvents').textContent=events?String(events.events.length):'--';
+    $('focusGlobalStatus').textContent='EARTH STATUS // '+status;
+    $('focusGlobalEvents').textContent=events?events.events.length:'--';
+    $('focusGlobalSigEvents').textContent=sigEvents.length;
+    $('focusGlobalQuakes').textContent=sigQuakes.length+' · M4.5+';
+    $('focusGlobalSpace').textContent=space?`Kp ${space.k.kp} · G${space.s.G}`:'UNAVAILABLE';
+    $('focusGlobalFreshness').textContent='DATA FRESHNESS // '+freshness;
+
+    const quakeRows=sigQuakes.slice(0,5).map(f=>globalContactButton(
+      'USGS',`M${Number(f.properties.mag).toFixed(1)} · ${f.properties.place||'Unknown region'}`,'quakes',f.id,'color:var(--amber)'
+    )).join('');
+    const eventRows=sigEvents.slice(0,5).map(ev=>globalContactButton(
+      'EONET',`${eventCategoryTitle(ev)} · ${ev.title||'Unnamed event'}`,'events',ev.id,'color:var(--violet)'
+    )).join('');
+
+    setAnalysis('GLOBAL // PLANETARY SITUATION OVERVIEW','SYNTHESIZED',`
+      <div class="metric-grid">
+        <div class="metric">EARTH STATUS<b>${esc(status)}</b></div>
+        <div class="metric">ACTIVE EVENTS<b>${events?events.events.length:'--'}</b></div>
+        <div class="metric">SIGNIFICANT EVENTS<b>${sigEvents.length}</b></div>
+        <div class="metric">SEISMIC CONTACTS<b>${sigQuakes.length} · M4.5+</b></div>
+        <div class="metric">SPACE WEATHER<b>${space?`Kp ${esc(space.k.kp)} · G${esc(space.s.G)}`:'--'}</b></div>
+        <div class="metric">GLOBAL MARKERS<b>${plotted}</b></div>
+      </div>
+      <div class="global-note">SYSTEM FILTER：只投影 USGS M4.5+ 與 EONET priority categories；這是本介面的資訊降噪規則，不是 NASA、USGS 或 NOAA 官方「重大事件」分級。</div>
+      <div class="global-contact-list">${quakeRows}${eventRows}</div>
+      <div class="global-note">DATA FRESHNESS // ${esc(freshness)}</div>`);
+    bindGlobalContactButtons();
+    $('rightDesc').innerHTML=`<span style="color:var(--cyan)">PLANETARY SITUATION OVERVIEW</span><br><b>${esc(status)}</b> · ${plotted} filtered global contacts<br><span style="color:#7896a2">點擊中央 Significant Contact 或下方 OPEN MODE，會進入既有 EARTHQUAKES / EVENTS 專用情報模式。</span>`;
+    return;
+  }
+  if(mode==='weather'){
+    loading('GLOBAL WEATHER INTELLIGENCE');
+    const [local,grid]=await Promise.all([getWeather(),getGlobalWeatherGrid()]);
+    if(!valid())return;
+    
+    const c=local.current,u=local.current_units,plotted=buildWxLayer(grid,'weather');
+    $('hudWeather').textContent=`${c.temperature_2m}°C · ${wmo(c.weather_code)}`;
+    $('wxLegendTitle').textContent='GLOBAL WEATHER NODES';
+    $('wxLegendA').innerHTML='<i class="wdot w-cold"></i> < 8°C';
+    $('wxLegendB').innerHTML='<i class="wdot w-mild"></i> 8–21°C';
+    $('wxLegendC').innerHTML='<i class="wdot w-warm"></i> 22–31°C';
+    $('wxLegendD').innerHTML='<i class="wdot w-hot"></i> 32°C+';
+    setAnalysis('OPEN-METEO // GLOBAL WEATHER INTELLIGENCE','LIVE',`<div class="metric-grid"><div class="metric">GLOBAL SAMPLE NODES<b>${plotted}</b></div><div class="metric">TARGET TEMP<b>${c.temperature_2m}${u.temperature_2m}</b></div><div class="metric">TARGET WEATHER<b>${wmo(c.weather_code)}</b></div><div class="metric">HUMIDITY<b>${c.relative_humidity_2m}${u.relative_humidity_2m}</b></div><div class="metric">WIND<b>${c.wind_speed_10m} ${u.wind_speed_10m}</b></div><div class="metric">CLOUD<b>${c.cloud_cover}%</b></div></div><div style="margin-top:7px;color:var(--cyan)">中央地球已載入 ${plotted} 個全球模型取樣節點。顏色依目前 2m 氣溫分層；靠近光點後點擊可讀取節點氣象資料。</div>`);
+    $('rightDesc').innerHTML=`<span style="color:var(--cyan)">OPEN-METEO GLOBAL WEATHER LAYER</span><br>${esc(currentTarget.name)}：${wmo(c.weather_code)}，${c.temperature_2m}°C。中央光點是全球模型取樣節點，不代表實體氣象站。`;
+    return;
+  }
+  if(mode==='atmosphere'){
+    loading('GLOBAL ATMOSPHERE INTELLIGENCE');
+    const grid=await getGlobalAirGrid();
+    if(!valid())return;
+    const plotted=buildWxLayer(grid,'atmosphere');
+    const nearest=grid[0]?.current||{};
+    $('wxLegendTitle').textContent='AIR QUALITY // US AQI';
+    $('wxLegendA').innerHTML='<i class="wdot a-good"></i> 0–50';
+    $('wxLegendB').innerHTML='<i class="wdot a-mod"></i> 51–100';
+    $('wxLegendC').innerHTML='<i class="wdot a-sensitive"></i> 101–150';
+    $('wxLegendD').innerHTML='<i class="wdot a-bad"></i> 151+';
+    setAnalysis('OPEN-METEO / CAMS // ATMOSPHERE INTELLIGENCE','LIVE',`<div class="metric-grid"><div class="metric">GLOBAL SAMPLE NODES<b>${plotted}</b></div><div class="metric">TAIPEI US AQI<b>${nearest.us_aqi??'--'}</b></div><div class="metric">PM2.5<b>${nearest.pm2_5??'--'} μg/m³</b></div><div class="metric">PM10<b>${nearest.pm10??'--'} μg/m³</b></div><div class="metric">OZONE<b>${nearest.ozone??'--'} μg/m³</b></div><div class="metric">AEROSOL DEPTH<b>${nearest.aerosol_optical_depth??'--'}</b></div></div><div style="margin-top:7px;color:var(--green)">中央地球已載入 ${plotted} 個空氣品質模型取樣節點。顏色依 US AQI 分層；點擊節點可讀取 PM2.5、PM10、O₃ 與 aerosol 資料。</div>`);
+    $('rightDesc').innerHTML='<span style="color:var(--green)">ATMOSPHERE INTELLIGENCE LAYER</span><br>資料來自 Open-Meteo Air Quality API（CAMS 模型資料）。全球光點為模型取樣位置，不等同地面實體監測站或官方健康警報。';
+    return;
+  }
+  if(mode==='storms'){
+    loading('GLOBAL STORM SCAN');const d=await getEonet('severeStorms');
+    if(!valid())return;
+    const plotted=buildEonetLayer(d);$('hudEvents').textContent=d.events.length+' STORMS';const list=d.events.slice(0,8);setAnalysis('NASA EONET // SEVERE STORMS','LIVE',`<div class="metric-grid"><div class="metric">OPEN STORMS<b>${d.events.length}</b></div><div class="metric">3D MARKERS<b>${plotted}</b></div></div><div style="margin:6px 0;color:var(--cyan)">滑鼠靠近粉紅光點約 30px 範圍會變成手指；點擊即可讀取 NASA EONET 事件情報。</div><div class="mini-list">${list.length?list.map(e=>`<div class="mini-item event-list-item" data-eid="${esc(e.id)}"><span>${esc(e.title)}</span><span style="color:var(--pink)">${esc(e.geometry?.at(-1)?.date?.slice(0,10)||'OPEN')}</span></div>`).join(''):'<div>目前查詢範圍沒有 EONET 開放中的 severe storm 事件。</div>'}</div>`);document.querySelectorAll('.event-list-item').forEach(el=>el.addEventListener('click',()=>{const m=eonetMeshes.find(x=>x.userData.eonet.id===el.dataset.eid);if(m)showEonetIntel(m)}));$('rightDesc').innerHTML='<span style="color:var(--pink)">NASA EONET STORM SCAN</span><br>中央地球已投影 EONET severe storm 事件。EONET 用於事件視覺化與一般資訊，不等同官方災害警報。';return;
+  }
+  if(mode==='quakes'){
+    loading('SEISMIC NETWORK');const d=await getQuakes();
+    if(!valid())return;
+    const plotted=buildQuakeLayer(d);const top=[...d.features].sort((a,b)=>(b.properties.mag||0)-(a.properties.mag||0)).slice(0,8);$('hudEvents').textContent=plotted+' QUAKES';setAnalysis('USGS // LIVE EARTHQUAKES M2.5+ / 24H','LIVE',`<div class="metric-grid"><div class="metric">EVENT COUNT<b>${d.metadata.count}</b></div><div class="metric">3D MARKERS<b>${plotted}</b></div></div><div style="margin:6px 0;color:var(--cyan)">點擊中央 3D 地球上的光點，可查看震級、深度、時間與 USGS 原始事件頁。</div><div class="mini-list">${top.map(f=>`<div class="mini-item quake-list-item" data-qid="${esc(f.id)}"><span>M${Number(f.properties.mag).toFixed(1)} · ${esc(f.properties.place)}</span><span>${new Date(f.properties.time).toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit'})}</span></div>`).join('')}</div>`);document.querySelectorAll('.quake-list-item').forEach(el=>el.addEventListener('click',()=>{const m=quakeMeshes.find(x=>x.userData.quake.id===el.dataset.qid);if(m)showQuakeIntel(m)}));$('rightDesc').innerHTML='<span style="color:var(--red)">USGS LIVE SEISMIC LAYER</span><br>中央地球已載入過去 24 小時 M2.5+ 地震。光點顏色依震級分層；點擊光點讀取事件情報。';return;
+  }
+  if(mode==='events'){
+    loading('PLANETARY EVENT SCAN');const d=await getEvents();
+    if(!valid())return;
+    const plotted=buildEonetLayer(d);$('hudEvents').textContent=String(d.events.length);const counts={};d.events.forEach(e=>(e.categories||[]).forEach(c=>counts[c.title]=(counts[c.title]||0)+1));const cats=Object.entries(counts).sort((a,b)=>b[1]-a[1]);const list=d.events.slice(0,9);setAnalysis('NASA EONET // NATURAL EVENTS','LIVE',`<div class="metric-grid"><div class="metric">OPEN EVENTS<b>${d.events.length}</b></div><div class="metric">3D MARKERS<b>${plotted}</b></div></div><div style="margin:6px 0;color:var(--cyan)">中央 3D 地球已投影可定位的 EONET 事件；滑鼠靠近光點約 30px 範圍會變成手指，點擊即可讀取詳細情報。</div><div class="mini-list">${list.map(e=>`<div class="mini-item event-list-item" data-eid="${esc(e.id)}"><span>${esc(e.title)}</span><span style="color:var(--amber)">${esc(eventCategoryTitle(e))}</span></div>`).join('')}</div><div style="margin-top:7px;color:var(--muted)">分類統計：${cats.slice(0,5).map(([k,v])=>`${esc(k)} ${v}`).join(' · ')}</div>`);document.querySelectorAll('.event-list-item').forEach(el=>el.addEventListener('click',()=>{const m=eonetMeshes.find(x=>x.userData.eonet.id===el.dataset.eid);if(m)showEonetIntel(m)}));$('rightDesc').innerHTML='<span style="color:var(--violet)">NASA EONET LIVE EVENT LAYER</span><br>中央地球顯示 EONET 近即時天然事件。顏色依事件類別區分；點擊光點讀取事件資料。';return;
+  }
+  if(mode==='space'){
+    loading('NOAA SWPC // SPACE WEATHER INTELLIGENCE');
+    const d=await getSpace();
+    if(!valid())return;
+    
+    const v=showSpaceIntel(d);
+    setAnalysis('NOAA SWPC // SPACE WEATHER INTELLIGENCE','LIVE',`
+      <div class="metric-grid">
+        <div class="metric">PLANETARY Kp<b>${esc(v.k.kp)}</b></div>
+        <div class="metric">PREVIOUS Kp<b>${esc(v.k.prev)}</b></div>
+        <div class="metric">SOLAR WIND<b>${esc(v.w.speed)} km/s</b></div>
+        <div class="metric">IMF Bz<b>${esc(v.m.bz)} nT</b></div>
+        <div class="metric">NOAA G SCALE<b>G${esc(v.s.G)} · ${esc(String(v.s.gText).toUpperCase())}</b></div>
+        <div class="metric">NOAA R / S<b>R${esc(v.s.R)} / S${esc(v.s.S)}</b></div>
+        <div class="metric">LATEST X-RAY FLARE<b>${esc(v.x.cls)}</b></div>
+        <div class="metric">SOURCE<b>NOAA SWPC</b></div>
+      </div>
+      <div style="margin-top:7px;color:var(--violet)">中央地球已切換為 Earth–Space Environment 視覺層。環帶與太陽風線為資訊視覺化，不代表磁層真實比例或即時三維形狀。</div>
+      <div style="margin-top:6px;color:var(--muted)">Kp: ${esc(v.k.time)} · Solar wind: ${esc(v.w.time)} · NOAA scales: ${esc(v.s.time)}</div>`);
+    return;
+  }
+  if(mode==='radar'){
+    loading('RAINVIEWER // RADAR IMAGE INTELLIGENCE');
+    const d=await showRadar(valid);
+    if(!valid())return;
+    
+    setAnalysis('RAINVIEWER // RADAR INTELLIGENCE LAYER',radarStatus(radarFrames.at(-1)),`
+      <div class="metric-grid">
+        <div class="metric">SELECTED FRAME<b id="radarDeckSelectedFrame">${radarTimeText(radarFrames[radarIndex])}</b></div>
+        <div class="metric">PAST FRAMES<b id="radarDeckFrameCount">${d.count}</b></div>
+        <div class="metric">TIME WINDOW<b>PAST 2 HOURS</b></div>
+        <div class="metric">COLOR SCHEME<b>UNIVERSAL BLUE</b></div>
+        <div class="metric">MAX RADAR ZOOM<b>7</b></div>
+        <div class="metric">TARGET CENTER<b>${esc(currentTarget.name)}</b></div>
+      </div>
+      <div style="margin-top:7px;color:var(--cyan)">中央主畫面已切換為地理雷達 Tile Overlay。使用 ◀ / ▶ 或時間滑桿逐格檢視歷史雷達影像；地圖可拖曳與縮放。</div>
+      <div style="margin-top:7px;color:var(--muted)">RainViewer 2026 免費公開 Weather Maps API 提供過去約 2 小時雷達影格；本系統不把歷史影像標示成未來預報。Radar imagery © RainViewer。</div>`);
+    return;
+  }
+  if(mode==='summary'){
+    loading('PLANETARY INTELLIGENCE SYNTHESIS');
+    const brief=await buildPlanetaryBrief();
+    if(!valid())return;
+    
+    renderPlanetaryBrief(brief);
+    setAnalysis('AI SUMMARY // PLANETARY INTELLIGENCE BRIEF','SYNTHESIZED',`
+      <div class="metric-grid">
+        <div class="metric">ACTIVE TARGET<b>${esc(currentTarget.name)}</b></div>
+        <div class="metric">INTELLIGENCE CHANNELS<b>6</b></div>
+        <div class="metric">CHANNEL STATUS<b>${brief.unavailable.length?6-brief.unavailable.length+'/6':'6/6'}</b></div>
+        <div class="metric">SYNTHESIS ENGINE<b>RULE-BASED V1.1</b></div>
+        <div class="metric">OBSERVED DATA<b>SEPARATED</b></div>
+        <div class="metric">INTERPRETATION<b>NON-OFFICIAL</b></div>
+      </div>
+      <div style="margin-top:7px;color:var(--violet)">中央 Planetary Viewport 已建立跨來源 Intelligence Brief。Focus View 會繼承同一份摘要。</div>
+      <div style="margin-top:7px;color:var(--muted)">Phase 6 不在公開 GitHub Pages 內放置任何 LLM API key。Synthesis Engine V1 使用透明、可檢查的瀏覽器端規則；未來若接真正模型，必須經安全 server-side / serverless proxy。</div>`);
+    return;
+  }
+ }catch(e){if(!valid())return;fail(currentMode.toUpperCase(),e)}
+}
+$('modeGrid').addEventListener('click',e=>{const b=e.target.closest('.mode-btn');if(b)renderMode(b.dataset.mode)});
+selectTarget(1);
+
+// ---------- P7.3 // EARTH VIEWPORT RECOVERY + DIAGNOSTIC ----------
+(() => {
+  const diagLaunch=document.getElementById('earthDiagLaunch');
+  const diagPanel=document.getElementById('earthDiagPanel');
+  const diagOutput=document.getElementById('earthDiagOutput');
+  const diagFeedback=document.getElementById('earthDiagFeedback');
+  let contextEvent='none observed';
+  const canvas=renderer.domElement;
+  canvas.addEventListener('webglcontextlost',()=>{contextEvent='WEBGL CONTEXT LOST';if(diagPanel.classList.contains('show'))refreshDiag();});
+  canvas.addEventListener('webglcontextrestored',()=>{contextEvent='WEBGL CONTEXT RESTORED';if(diagPanel.classList.contains('show'))refreshDiag();});
+  function refreshDiag(){
+    const rect=canvas.getBoundingClientRect();
+    const box=container.getBoundingClientRect();
+    let lost='unknown',glVersion='unknown';
+    try{const gl=renderer.getContext();lost=gl.isContextLost();glVersion=gl.getParameter(gl.VERSION);}catch(err){glVersion='ERROR: '+String(err)}
+    const tex=earth.material?.map;
+    const img=tex?.image;
+    const report={
+      version:'V3.3-P7.5-RC1',
+      mode:currentMode,
+      focusOpen,
+      webglContextLost:lost,
+      contextEvent,
+      webglVersion:glVersion,
+      canvasConnected:canvas.isConnected,
+      canvasParentId:canvas.parentElement?.id||'(no id)',
+      earthBoxParent:container.parentElement?.className||'(none)',
+      canvasPixels:[canvas.width,canvas.height],
+      canvasCSS:[Math.round(rect.width),Math.round(rect.height)],
+      earthBoxCSS:[Math.round(box.width),Math.round(box.height)],
+      canvasVisibility:getComputedStyle(canvas).visibility,
+      canvasDisplay:getComputedStyle(canvas).display,
+      canvasOpacity:getComputedStyle(canvas).opacity,
+      cameraXYZ:camera.position.toArray().map(n=>+n.toFixed(2)),
+      cameraDistance:+camera.position.distanceTo(controls.target).toFixed(2),
+      cameraNearFar:[camera.near,camera.far],
+      sceneChildren:scene.children.length,
+      earthVisible:earth.visible,
+      earthInScene:scene.children.includes(earth),
+      renderDrawCalls:renderer.info.render.calls,
+      texturePresent:!!tex,
+      textureLoaded:!!img&&(img.complete===undefined?true:img.complete),
+      textureNaturalSize:img?[img.naturalWidth??img.width??null,img.naturalHeight??img.height??null]:null,
+      timestamp:new Date().toISOString()
+    };
+    diagOutput.textContent=JSON.stringify(report,null,2);
+    return report;
+  }
+  diagLaunch.addEventListener('click',()=>{
+    const open=!diagPanel.classList.contains('show');
+    diagPanel.classList.toggle('show',open);
+    diagLaunch.setAttribute('aria-expanded',String(open));
+    if(open)refreshDiag();
+  });
+  document.getElementById('earthDiagRefresh').addEventListener('click',()=>{refreshDiag();diagFeedback.textContent='狀態已更新，請截圖。';});
+  document.getElementById('earthDiagReset').addEventListener('click',()=>{
+    camera.position.set(0,0,22);
+    controls.target.set(0,0,0);
+    controls.update();
+    resize3D();
+    renderer.render(scene,camera);
+    refreshDiag();
+    diagFeedback.textContent='已重設相機位置與 Canvas 尺寸；請觀察地球是否恢復。';
+  });
+  document.getElementById('earthDiagCopy').addEventListener('click',async()=>{
+    const report=diagOutput.textContent;
+    try{await navigator.clipboard.writeText(report);diagFeedback.textContent='已複製診斷報告。';}
+    catch(err){diagFeedback.textContent='瀏覽器未允許複製，請直接截圖診斷面板。';}
+  });
+  window.addEventListener('error',e=>{
+    if(diagPanel.classList.contains('show'))diagFeedback.textContent='PAGE ERROR: '+String(e.message);
+  });
+})();
+</script>
+</body>
+</html>
